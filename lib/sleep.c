@@ -1,11 +1,14 @@
 #include "sleep.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "buttons.h"
+#include "countdown.h"
 #include "display.h"
 #include "download_status.h"
 #include "image.h"
@@ -14,6 +17,7 @@
 #include "settings.h"
 #include "status.h"
 #include "status_bar.h"
+#include "stopwatch.h"
 #include "timing.h"
 #include "ui.h"
 #include "weather.h"
@@ -206,6 +210,7 @@ static void draw_cat(void) {
 // La météo, sur une ligne entre la date et le chat : les dernières gardées, mises à jour d'abord si elles
 // sont vieilles et le réseau là (au plus WEATHER_WAIT_MS ; pendant la veille, le wifi est coupé).
 static void draw_weather(void) {
+    if (app_hidden("meteo")) return;
     struct place p;
     struct forecast f;
     int have = weather_load(&p, &f);
@@ -217,8 +222,44 @@ static void draw_weather(void) {
     if (have) weather_draw_line((struct ui_rect){UI_MARGIN, 716, screen.width - 2 * UI_MARGIN, 96}, &p, &f);
 }
 
-void sleep_set_widget(const struct sleep_widget *w) {
+// La minuterie et le chrono en marche, une ligne chacun, sous le chat (ou sous le widget).
+static struct ui_rect running_rect(void) {
+    return (struct ui_rect){UI_MARGIN, 1472, screen.width - 2 * UI_MARGIN, 2 * UI_TEXT_TITLE + UI_GAP / 2};
+}
+
+// Rend 1 si l'un des deux est en marche.
+static int draw_running(void) {
+    struct ui_rect r = running_rect(), line = {r.x, r.y, r.w, UI_TEXT_TITLE};
+    long left = countdown_left_ms();
+    struct stopwatch s;
+    stopwatch_read(&s);
+    ui_fill(r, WHITE);
+    char duration[32], text[64];
+    if (left > 0) {
+        time_t end = time(NULL) + left / 1000;
+        struct tm t;
+        localtime_r(&end, &t);
+        minutes_text(duration, sizeof duration, (left + 59999) / 60000);
+        snprintf(text, sizeof text, "Timer: %s left, ends at %02d:%02d", duration, t.tm_hour, t.tm_min);
+        ui_text_center(line, text, UI_TEXT, 1, BLACK);
+        line.y += UI_TEXT_TITLE + UI_GAP / 2;
+    }
+    if (s.start) {
+        minutes_text(duration, sizeof duration, (long)(stopwatch_ms(&s) / 60000));
+        snprintf(text, sizeof text, "Stopwatch: %s", duration);
+        ui_text_center(line, text, UI_TEXT, 1, BLACK);
+    }
+    return left > 0 || s.start;
+}
+
+const struct sleep_widget *sleep_set_widget(const struct sleep_widget *w) {
+    const struct sleep_widget *before = widget;
     widget = w;
+    return before;
+}
+
+int sleep_awake(void) {
+    return awake;
 }
 
 #define WIDGET_RECT ((struct ui_rect){UI_MARGIN, 900, screen.width - 2 * UI_MARGIN, 440})
@@ -238,6 +279,7 @@ static int awake_sleep(const char *why) {
     draw_clock(clock, sizeof clock);
     draw_weather();
     widget->draw(WIDGET_RECT);
+    draw_running();
     ui_show(all);
     awake = 1, awake_wake = 0;
     long silent_since = 0;
@@ -245,7 +287,7 @@ static int awake_sleep(const char *why) {
     while (!awake_wake) {
         struct ui_event e;
         int type = ui_wait(&e, 500);
-        if (awake_wake) break;
+        if (awake_wake || countdown_left_ms() == 0) break; // la minuterie : sa fenêtre s'ouvre sur l'écran de l'app
         if (widget->tick) widget->tick();
         if (type == UI_TAP && ui_inside(WIDGET_RECT, e.x, e.y)) {
             widget->tap(e.x, e.y);
@@ -259,6 +301,7 @@ static int awake_sleep(const char *why) {
             widget->draw(WIDGET_RECT);
             ui_show(clock_rect());
             ui_show(WIDGET_RECT);
+            if (draw_running()) ui_show(running_rect());
         }
         if (widget->active()) silent_since = 0;
         else if (!silent_since) silent_since = now_ms();
@@ -295,12 +338,17 @@ void sleep_now(const char *why) {
     draw_clock(clock, sizeof clock);
     draw_weather();
     draw_cat();
+    draw_running();
     display_rest(ui_pressed); // la charge se vide ici, quand on ne lit plus
     display_wait();
     power_log("sleep screen shown");
     power_sleep_begin();
 
     for (;;) {
+        if (countdown_left_ms() == 0) { // sa fenêtre s'ouvre au retour (ui_wait)
+            power_log("woken by the timer");
+            break;
+        }
         int woken = power_wait();
         if (woken == POWER_BUTTON) {
             power_log("woken by a button");
@@ -315,6 +363,7 @@ void sleep_now(const char *why) {
         if (strcmp(now, clock)) { // une nouvelle minute : l'heure seule, sans flash
             draw_clock(clock, sizeof clock);
             ui_show(clock_rect());
+            if (draw_running()) ui_show(running_rect());
             display_wait();
             power_log("clock %s", clock);
         }

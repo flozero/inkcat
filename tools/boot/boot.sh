@@ -13,6 +13,8 @@
 #   outgoing/   pendant l'essai, la version quittée, entière ; elle ne remplace previous/ qu'une fois l'essai réussi
 #   undo        le drapeau : remettre outgoing/     undone    c'est fait, l'accueil le dit
 #   bad         les versions à ne plus proposer     log       le journal
+# first-boot : tout juste installé par l'app (installer/), une ligne par démarrage ; start.sh l'enlève quand l'accueil
+# tient. Sinon, au troisième, retour à l'interface de Kobo : sans ssh, elle seule redonne la mémoire au PC.
 # Dans recovery/ (copié comme ce fichier, à part des versions) : bootmenu, le menu du démarrage, et wifi.sh pour ssh.
 
 ROOT=${KOBO_OS_ROOT:-/mnt/onboard/.adds/kobo-os}
@@ -51,6 +53,15 @@ swap() {
     done
 }
 
+kobo_interface() { # jusqu'à ce que use-nickel soit enlevé (par l'app, ou tools/kobo os)
+    log "$1 : retour à l'interface de Kobo"
+    rm -f first-boot
+    : > use-nickel
+    sync
+    reboot
+    sleep 60
+}
+
 asked() { # un échange est demandé, ou à finir après une coupure
     [ -e update/install-next ] || [ -e update/install-previous ] || [ -e update/undo ]
 }
@@ -83,6 +94,12 @@ choose() {
         rm -f update/failed
     fi
 }
+
+if [ -e first-boot ]; then
+    echo boot >> first-boot
+    sync
+    [ "$(wc -l < first-boot)" -ge 3 ] && kobo_interface "l'accueil n'a jamais tenu"
+fi
 
 # Une coupure juste après un essai réussi (start.sh, trial_watch) : la version quittée devient previous/.
 if ! asked && [ -e update/outgoing/start.sh ] && [ ! -e update/trial ]; then
@@ -117,6 +134,7 @@ sync
 while [ -f start.sh ]; do
     sh start.sh
     log "start.sh s'est arrêté (code $?)"
+    [ -e first-boot ] && kobo_interface "la première installation ne marche pas"
     # L'essai a raté : le menu le dit au démarrage suivant, et remet la version quittée.
     [ -e update/trial ] && [ -e update/outgoing/start.sh ] && : > update/failed && sync && reboot && sleep 60
     sleep 10

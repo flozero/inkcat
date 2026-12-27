@@ -1,7 +1,7 @@
 // Les appels aux sites des sources : un User-Agent générique, et un cache (Cache API) pour
 // ne pas redemander la même chose trop souvent.
 
-export const USER_AGENT = 'kobo-os/1.0';
+export const USER_AGENT = 'inkcat/1.0';
 
 // Un GET (ou un POST si form est donné) qui rend le texte de la réponse. ttl (en secondes) :
 // garde la réponse ce temps-là dans le cache ; throttle : une fonction attendue avant d'aller

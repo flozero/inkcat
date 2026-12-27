@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "buttons.h"
+#include "countdown.h"
 #include "display.h"
 #include "input.h"
 #include "sleep.h"
@@ -130,6 +131,16 @@ static int gesture_over(void) {
     return 0;
 }
 
+// La minuterie est finie : sa fenêtre. Le crochet du stylet et le double toucher de l'app ne la gênent pas.
+static void ring(void) {
+    int (*hook)(const struct finger *f) = pen_hook, twice = double_tap;
+    pen_hook = NULL;
+    ui_double_tap(0);
+    countdown_ring();
+    pen_hook = hook;
+    ui_double_tap(twice);
+}
+
 int ui_wait(struct ui_event *e, int timeout_ms) {
     long start = now_ms();
     ui_press_flush();
@@ -150,6 +161,12 @@ int ui_wait(struct ui_event *e, int timeout_ms) {
             if (e->type != UI_BUTTON && !(e->type == UI_DOWN && gesture_over())) ui_press_event(e);
             return e->type;
         }
+        // La minuterie : jamais sous un doigt posé ; pendant la veille éveillée, le réveil d'abord (lib/sleep.c).
+        long ringing = finger_state.down || sleep_awake() ? -1 : countdown_left_ms();
+        if (ringing == 0) {
+            ring();
+            continue;
+        }
         long now = now_ms();
         // Un élément enfoncé : la fin du délai attend le lever (au plus tard l'appui long), rien ne se redessine dessous.
         if (ui_press_held() && !finger_state.down) ui_press_release();
@@ -164,6 +181,7 @@ int ui_wait(struct ui_event *e, int timeout_ms) {
         if (minute > 0 && (wait < 0 || minute < wait)) wait = minute;
         long idle = sleep_wait_ms();
         if (idle >= 0 && (wait < 0 || idle < wait)) wait = idle;
+        if (ringing >= 0 && (wait < 0 || ringing < wait)) wait = ringing;
         // Fast : la passe d'après un changement, sans geste depuis (display_pass).
         long pass = display_pass_wait_ms();
         if (pass == 0) {

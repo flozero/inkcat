@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkcat installer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><strong>Inkcat</strong> installer</header>
+<main aria-live="polite">
+
+<section id="connect" hidden>
+<h1>Connect your Kobo</h1>
+<ol>
+<li>Plug it into this computer with a USB cable.</li>
+<li>On the Kobo, touch <strong>Connect</strong>. If Inkcat is on it, touch the cable at the top, then <strong>Data</strong>.</li>
+</ol>
+<p class="small">This page finds it on its own. If it does not, open the Kobo in your file manager first.</p>
+</section>
+
+<section id="unsupported" hidden>
+<h1>This Kobo is not supported</h1>
+<p>Inkcat only works on the Kobo Libra Colour. Nothing was changed.</p>
+</section>
+
+<section id="ready" hidden>
+<h1>Kobo Libra Colour</h1>
+<p id="now"></p>
+<p id="trouble" class="note" hidden></p>
+<div id="choose">
+<label class="field">Version
+<select id="version"></select></label>
+<p id="notes"></p>
+<div class="window" id="before">
+<h2>Before you install</h2>
+<ul>
+<li>It changes how the Kobo starts. If something goes wrong, it may not start any more.</li>
+<li>The last way out is a factory reset, which erases everything on it. <strong>Copy your books somewhere else first.</strong></li>
+<li>Books bought from Kobo only open in Kobo's interface.</li>
+</ul>
+<label class="check"><input type="checkbox" id="agree"> I have a copy of my books</label>
+</div>
+<p class="actions"><button id="install" class="filled"></button></p>
+</div>
+<p id="problem" class="note" hidden><span></span> <button id="reload">Try again</button></p>
+<div id="more" hidden>
+<ul class="rows">
+<li id="row-kobo"><div><strong>Use Kobo's interface</strong> Inkcat stays, ready to come back</div><button data-action="kobo">Use</button></li>
+<li id="row-inkcat"><div><strong>Use Inkcat</strong> Start on Inkcat again</div><button data-action="inkcat">Use</button></li>
+<li id="row-ssh-on"><div><strong>Open SSH</strong> For developers: to work on it from a computer, or with an AI agent</div><button data-action="ssh-on">Open</button></li>
+<li id="row-ssh-off"><div><strong>Close SSH</strong> It is open: a computer on your Wi-Fi can connect with the password</div><button data-action="ssh-off">Close</button></li>
+<li><div><strong>Remove Inkcat</strong> Your books, your progress and your notes stay</div><button id="remove">Remove</button></li>
+</ul>
+</div>
+</section>
+
+<section id="working" hidden>
+<h1 id="step"></h1>
+<progress id="bar" max="100"></progress>
+<p>Do not unplug the Kobo.</p>
+</section>
+
+<section id="done" hidden>
+<h1></h1>
+<ol></ol>
+<p class="small"></p>
+<p class="actions"><button class="clear">OK</button></p>
+</section>
+
+<section id="error" hidden>
+<h1>It did not work</h1>
+<p></p>
+<p class="actions"><button class="clear">OK</button></p>
+</section>
+
+<section id="closed" hidden>
+<h1>The installer has stopped</h1>
+<p>Open it again to continue. You can close this page.</p>
+</section>
+
+</main>
+</body>
+</html>

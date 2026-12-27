@@ -1,4 +1,4 @@
-# kobos
+# Inkcat
 
 An operating system interface for the **Kobo Libra Colour**, written in C. It replaces Nickel, Kobo's own interface, and
 draws straight to the screen.
@@ -18,7 +18,7 @@ draws straight to the screen.
 | **Drawing** | notebooks for the pen |
 | **Games** | seven games for two |
 | **Files** | the reader's files, WebDAV drives (Nextcloud, NAS), files sent from a phone |
-| **Weather**, **Calendar** | |
+| **Weather**, **Calendar**, **Timer** | |
 
 The **Best** display mode drives every dot of the colour screen with its own sequences, learned with a camera
 ([tools/ink](tools/ink)): sixteen greys in one pass, no flash between pages.
@@ -35,10 +35,13 @@ With [kobo-emulator](https://github.com/flozero/kobo-emulator) cloned next to th
 
 ## Install
 
-You need Linux, [zig](https://ziglang.org) 0.16, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
+Download the installer for Windows, Mac or Linux from the [releases](https://github.com/flozero/inkcat/releases), open it and
+plug in the reader. It also changes the version, brings Kobo's interface back, or removes Inkcat.
+
+By hand, from the code ([guide](https://inkcat.app/docs/install/#by-hand-without-the-installer)), you need Linux, [zig](https://ziglang.org) 0.16, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
 
 ```sh
-tools/kobo install-boot     # build, copy, and start on kobos from now on
+tools/kobo install-boot     # build, copy, and start on Inkcat from now on
 tools/kobo shell reboot
 ```
 

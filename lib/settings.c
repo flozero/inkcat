@@ -44,3 +44,18 @@ void settings_set_number(const char *key, int value) {
 void settings_set_string(const char *key, const char *value) {
     set(key, cJSON_CreateString(value));
 }
+
+int app_hidden(const char *program) {
+    char key[64];
+    snprintf(key, sizeof key, "hide_%s", program);
+    cJSON *json = settings_read();
+    int hidden = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, key));
+    cJSON_Delete(json);
+    return hidden;
+}
+
+void app_hide(const char *program, int hidden) {
+    char key[64];
+    snprintf(key, sizeof key, "hide_%s", program);
+    settings_set_bool(key, hidden);
+}

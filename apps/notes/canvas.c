@@ -35,6 +35,7 @@
 #include <string.h>
 
 #include "buttons.h"
+#include "countdown.h"
 #include "display.h"
 #include "draw.h"
 #include "pen_ink.h"
@@ -603,6 +604,8 @@ void canvas_open(struct notebook *book) {
         }
         long idle = down ? -1 : sleep_wait_ms(); // la veille (lib/sleep.h), pas pendant un trait
         if (idle >= 0 && (wait < 0 || idle < wait)) wait = idle;
+        long ring = down ? -1 : countdown_left_ms(); // la minuterie (lib/countdown.h), pas pendant un trait
+        if (ring >= 0 && (wait < 0 || ring < wait)) wait = ring;
         struct pollfd fds[4] = {{touch_fd(), POLLIN, 0}, {buttons_fd(), POLLIN, 0}, {pen_ink_fd(), POLLIN, 0},
                                 {buttons_power_fd(), POLLIN, 0}};
         poll(fds, 4, (int)wait);
@@ -662,6 +665,7 @@ void canvas_open(struct notebook *book) {
         if (!down) {
             pen_ink_flush();
             if (sleep_check()) down = 0, pressed = -1; // la veille : au réveil, la même page
+            if (countdown_ring()) pressed = -1;
         }
 
         now = now_ms();

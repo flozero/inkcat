@@ -1,11 +1,11 @@
-// La météo de l'accueil, en haut : l'icône, la température, le temps en mots, le max
-// et le min du jour, la ville (et l'âge des données si elles ont plus d'une heure). Les données de l'app
+// La météo de l'accueil, en haut, sur deux lignes : l'icône, la température, le temps en mots, puis le max
+// et le min du jour, et la ville (et l'âge des données si elles ont plus d'une heure). Les données de l'app
 // Météo (lib/weather.h), mises à jour en fond quand elles sont vieilles : l'accueil ne les attend jamais.
 // La toucher ouvre une petite fenêtre : la ville, °C / °F, « Open Weather ».
 #pragma once
 #include "ui.h"
 
-#define WIDGET_HEIGHT 200
+#define WIDGET_HEIGHT 112
 
 struct ui_rect widget_rect(void);
 

@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "buttons.h"
+#include "countdown.h"
 #include "cpu.h"
 #include "paths.h"
 #include "status.h"
@@ -79,8 +80,7 @@ static void read_text(const char *path, char *out, int size) {
     out[strcspn(out, "\n")] = 0;
 }
 
-// 1 si un processus de ce nom tourne (/proc/<pid>/comm).
-static int running(const char *name) {
+int power_running(const char *name) {
     DIR *proc = opendir("/proc");
     if (!proc) return 0;
     struct dirent *d;
@@ -158,7 +158,7 @@ void power_sleep_begin(void) {
     if (!real()) return;
     FILE *flag = fopen(ASLEEP_FLAG, "w"); // notre pid dedans : boot.sh voit si on est encore là
     if (flag) fprintf(flag, "%d\n", (int)getpid()), fclose(flag);
-    wifi_before = running("wpa_supplicant");
+    wifi_before = power_running("wpa_supplicant");
     wifi_cut = 0;
     if (!wifi_before) power_log("wifi already off");
     else if (status_charging()) power_log("charging: wifi stays on"); // pas de suspend : rien à gagner
@@ -211,11 +211,17 @@ static int wait_button(long ms) {
     }
 }
 
-// Sans suspend : un bouton, ou la minute suivante. SLEEP_TICK_MS (pour essayer) : une « minute » plus courte.
+// Le prochain réveil : la minute suivante, ou la fin de la minuterie (lib/countdown.h) si elle vient avant.
+static long next_wake_ms(void) {
+    long minute = status_ms_to_next_minute(), left = countdown_left_ms();
+    return left >= 0 && left < minute ? left : minute;
+}
+
+// Sans suspend : un bouton, ou le prochain réveil. SLEEP_TICK_MS (pour essayer) : une « minute » plus courte.
 static int wait_awake(void) {
-    long ms = status_ms_to_next_minute();
+    long ms = next_wake_ms();
     const char *tick = getenv("SLEEP_TICK_MS");
-    if (tick && atol(tick) > 0) ms = atol(tick);
+    if (tick && atol(tick) > 0 && atol(tick) < ms) ms = atol(tick);
     return wait_button(ms) ? POWER_BUTTON : POWER_MINUTE;
 }
 
@@ -252,9 +258,9 @@ int power_wait(void) {
     // Débranchée pendant la veille : le wifi, laissé allumé tant qu'elle chargeait, est coupé avant de dormir.
     if (wifi_before && !wifi_cut) power_wifi("down"), wifi_cut = 1;
 
-    // Le réveil de la minute suivante, armé avant tout (relatif : « +N » secondes à l'horloge du RTC).
-    int seconds = (status_ms_to_next_minute() + 999) / 1000;
-    if (seconds < 5) return wait_awake(); // trop près : la minute arrive pendant qu'on s'endort
+    // Le prochain réveil, armé avant tout (relatif : « +N » secondes à l'horloge du RTC).
+    int seconds = (int)((next_wake_ms() + 999) / 1000);
+    if (seconds < 5) return wait_awake(); // trop près : il arrive pendant qu'on s'endort
     char alarm[16];
     snprintf(alarm, sizeof alarm, "+%d", seconds);
     if (write_text(WAKEALARM, "0") < 0 || write_text(WAKEALARM, alarm) < 0) {
@@ -271,6 +277,14 @@ int power_wait(void) {
     extended = 1;
     if (wait_button(SETTLE_MS)) return POWER_BUTTON; // power_sleep_end remet « 0 »
     sync();
+    // sync a été lent : l'alarme est là ou déjà passée, plus rien ne réveillerait la liseuse. On ne s'endort pas.
+    if (time(NULL) >= wake_at - 1) {
+        write_text(WAKEALARM, "0");
+        write_text(STATE_EXTENDED, "0");
+        extended = 0;
+        power_log("too late to suspend");
+        return POWER_MINUTE;
+    }
 
     power_log("suspend (alarm in %d s)", seconds);
     int tries = 0;

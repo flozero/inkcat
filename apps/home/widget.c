@@ -8,8 +8,9 @@
 #include "weather.h"
 #include "weather_icons.h"
 
-#define ICON_SIZE 180
-#define TEMP_SIZE 140
+#define ICON_SIZE 120
+#define TEMP_SIZE 96
+#define LINE_GAP 14 // entre les deux lignes de droite
 #define POLL_MS 1000 // pendant une mise à jour en fond : on regarde chaque seconde si elle a fini
 
 static struct place place;
@@ -40,9 +41,9 @@ static void draw_empty(struct ui_rect r) {
     const char *hint = !have_place && !weather_refreshing() ? "Tap to choose a city"
                        : weather_refreshing()               ? "Loading…"
                                                             : "Waiting for Wi-Fi";
-    int x = r.x + ICON_SIZE + 2 * UI_GAP, y = r.y + (r.h - UI_TEXT_TITLE - 16 - UI_TEXT) / 2;
-    ui_text(x, y, "No weather yet", UI_TEXT_TITLE, 1, BLACK);
-    ui_text(x, y + UI_TEXT_TITLE + 16, hint, UI_TEXT, 0, BLACK);
+    int x = r.x + ICON_SIZE + 2 * UI_GAP, y = r.y + (r.h - UI_TEXT - LINE_GAP - UI_TEXT_SMALL) / 2;
+    ui_text(x, y, "No weather yet", UI_TEXT, 1, BLACK);
+    ui_text(x, y + UI_TEXT + LINE_GAP, hint, UI_TEXT_SMALL, 0, BLACK);
 }
 
 void widget_draw(void) {
@@ -56,34 +57,30 @@ void widget_draw(void) {
     }
     const struct forecast *f = &forecast;
     weather_icon(r.x + ICON_SIZE / 2, r.y + r.h / 2, ICON_SIZE, f->code, f->day);
-    char temperature[16], line[160], high[16], low[16];
+    char temperature[16], line[200], high[16], low[16];
     weather_degrees(temperature, sizeof temperature, f->temperature);
     int x = r.x + ICON_SIZE + UI_GAP;
-    ui_text(x, r.y + (r.h - TEMP_SIZE) / 2 - 10, temperature, TEMP_SIZE, 1, BLACK);
+    ui_text(x, r.y + (r.h - TEMP_SIZE) / 2 - 7, temperature, TEMP_SIZE, 1, BLACK);
     x += ui_text_width(temperature, TEMP_SIZE, 1) + 2 * UI_GAP;
 
-    // La colonne de droite : le temps en mots, max et min, la ville (et l'âge).
-    int width = r.x + r.w - x, gap = 18;
-    int y = r.y + (r.h - (UI_TEXT_TITLE + gap + UI_TEXT + gap + UI_TEXT)) / 2;
-    ui_text_fit(x, y, width, weather_condition(f->code), UI_TEXT_TITLE, 1, BLACK);
-    y += UI_TEXT_TITLE + gap;
+    // À droite : le temps en mots, puis « H 11°   L 8°   Paris ⌄ » et l'âge des données.
+    int width = r.x + r.w - x, y = r.y + (r.h - UI_TEXT - LINE_GAP - UI_TEXT_SMALL) / 2;
+    ui_text_fit(x, y, width, weather_condition(f->code), UI_TEXT, 1, BLACK);
+    y += UI_TEXT + LINE_GAP;
     int today = forecast_first_day(f);
     if (today < f->day_count) {
-        snprintf(line, sizeof line, "H %s   L %s", weather_degrees(high, sizeof high, f->days[today].high),
-                 weather_degrees(low, sizeof low, f->days[today].low));
-        ui_text_fit(x, y, width, line, UI_TEXT, 0, BLACK);
+        snprintf(line, sizeof line, "H %s   L %s   %s", weather_degrees(high, sizeof high, f->days[today].high),
+                 weather_degrees(low, sizeof low, f->days[today].low), place.name);
+    } else {
+        snprintf(line, sizeof line, "%s", place.name);
     }
-    y += UI_TEXT + gap;
     weather_age(drawn_age, sizeof drawn_age, f->updated);
-    int name = ui_text_width(place.name, UI_TEXT, 0);
-    if (name > width - 40) name = width - 40;
-    ui_text_fit(x, y, width - 40, place.name, UI_TEXT, 0, BLACK);
-    chevron(x + name + 24, y + UI_TEXT / 2 + 2);
-    if (drawn_age[0]) {
-        int ax = x + name + 56;
-        if (ax < r.x + r.w - 60) ui_text_fit(ax, y + (UI_TEXT - UI_TEXT_SMALL) / 2, r.x + r.w - ax, drawn_age,
-                                             UI_TEXT_SMALL, 0, BLACK);
-    }
+    int age = drawn_age[0] ? ui_text_width(drawn_age, UI_TEXT_SMALL, 0) + UI_GAP : 0;
+    int shown = ui_text_width(line, UI_TEXT_SMALL, 0), room = width - 40 - age;
+    if (shown > room) shown = room;
+    ui_text_fit(x, y, room, line, UI_TEXT_SMALL, 0, BLACK);
+    chevron(x + shown + 24, y + UI_TEXT_SMALL / 2 + 2);
+    if (age) ui_text(x + shown + 24 + UI_GAP, y, drawn_age, UI_TEXT_SMALL, 0, BLACK);
 }
 
 // Les données ont changé : la zone est réaffichée comme un nouvel écran (GLR16, sans la trace de l'ancien).

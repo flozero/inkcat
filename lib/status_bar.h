@@ -1,8 +1,9 @@
 // La barre d'état, en haut de chaque écran (au-dessus de la barre de titre) : l'heure à gauche,
-// puis à droite un nuage (des chapitres se téléchargent en fond), la maison (l'accueil), le centre de contrôle, le wifi, rafraîchir et la batterie.
+// puis à droite un terminal (quelqu'un est connecté par ssh), un nuage (des chapitres se téléchargent en fond), la maison (l'accueil), le centre de contrôle, le wifi, rafraîchir et la batterie.
 // Ses touchers sont pris par ui_wait (l'app ne les voit pas) : l'heure, le centre de contrôle et le wifi
-// s'ouvrent dessous (lib/panels.h), rafraîchir réaffiche tout l'écran avec un flash. « Calendar », dans la
-// fenêtre de l'heure, lance bin/calendar et attend qu'il se termine : on revient dans l'app d'où l'on vient.
+// s'ouvrent dessous (lib/panels.h), rafraîchir réaffiche tout l'écran avec un flash. « Calendar » et « Timer »,
+// dans la fenêtre de l'heure, lancent leur app et attendent qu'elle se termine : on revient dans l'app d'où l'on vient.
+// À droite de l'heure, les minutes qui restent d'une minuterie en marche (lib/countdown.h).
 // Les fonctions pour les apps sont dans ui.h (ui_status_bar…) ; ici, ce que lib/ui et les fenêtres utilisent.
 #pragma once
 #include <stdint.h>
@@ -29,5 +30,5 @@ void status_bar_tick(void);
 void status_bar_redraw(void);
 
 // La barre ne dessine plus rien et laisse passer les touchers (1), puis reprend (0) : la veille éveillée
-// (lib/sleep.h) recouvre l'écran sans l'enlever.
-void status_bar_hold(int on);
+// (lib/sleep.h) et la fenêtre de la minuterie (lib/countdown.h) sont devant. Rend l'état d'avant, à remettre ensuite.
+int status_bar_hold(int on);

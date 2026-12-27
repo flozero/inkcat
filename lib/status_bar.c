@@ -9,10 +9,12 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "countdown.h"
 #include "display.h"
 #include "download_status.h"
 #include "panels.h"
 #include "paths.h"
+#include "power.h"
 #include "status.h"
 #include "timing.h"
 #include "usb.h"
@@ -94,6 +96,14 @@ static void icon_download(int cx, int cy, uint32_t ink, uint32_t paper) {
     ui_polygon(head, 3, ink);
 }
 
+// Un terminal, « >_ » dans un cadre : quelqu'un est connecté par ssh.
+static void icon_ssh(int cx, int cy, uint32_t ink) {
+    ui_frame_round((struct ui_rect){cx - 23, cy - 19, 46, 38}, 8, UI_STROKE, ink);
+    ui_line(cx - 12, cy - 8, cx - 4, cy, UI_STROKE, ink);
+    ui_line(cx - 4, cy, cx - 12, cy + 8, UI_STROKE, ink);
+    ui_line(cx + 2, cy + 9, cx + 12, cy + 9, UI_STROKE, ink);
+}
+
 // Une maison : le toit en pointe, les murs, la porte (revenir à l'accueil).
 static void icon_home(int cx, int cy, uint32_t ink) {
     ui_line(cx - 22, cy - 2, cx, cy - 22, UI_STROKE, ink);
@@ -145,9 +155,9 @@ void icon_thermometer(int cx, int cy, uint32_t ink, uint32_t paper) {
 
 // Les icônes, de gauche à droite, chacune au milieu d'une case de UI_TOUCH (la batterie : plus large),
 // collées : toute la case répond au doigt. La dernière finit sur la marge droite.
-enum { DOWNLOAD, USB, HOME, CONTROL, BLUETOOTH, WIFI, REFRESH, BATTERY, ICONS }; // DOWNLOAD, USB : pas toujours là (visible)
+enum { SSH, DOWNLOAD, USB, HOME, CONTROL, BLUETOOTH, WIFI, REFRESH, BATTERY, ICONS }; // SSH, DOWNLOAD, USB : pas toujours là (visible)
 #define CLOCK ICONS // l'heure, à gauche : elle se touche aussi (held, open_panel)
-static const int icon_widths[ICONS] = {UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, 80};
+static const int icon_widths[ICONS] = {UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, UI_ICON, 80};
 
 static int shown;       // la barre est à l'écran : ses touchers sont pour elle
 static int home_wanted; // l'accueil : la maison touchée, ui_wait rendra UI_HOME
@@ -159,6 +169,7 @@ static long next_check;  // quand relire la batterie (now_ms) : le chargeur se v
 static int battery_shown = -2, charging_shown = -1; // ce que l'icône montre
 static int wifi_shown = -1;
 static int usb_shown;   // la clé USB est dans la barre : branchée à un PC
+static int ssh_shown;   // le terminal est dans la barre : quelqu'un est connecté par ssh
 static int download_shown; // le nuage est dans la barre : des chapitres se téléchargent
 static int bt_shown = -1; // le Bluetooth montré : 0 éteint, 1 allumé, 2 connecté
 static long bt_next;      // quand relire la connexion Bluetooth (bt.sh : ~100 ms, pas toutes les 5 s)
@@ -178,7 +189,7 @@ static int downloading(void) {
 }
 
 static int visible(int i) {
-    return i == USB ? usb_shown : i == DOWNLOAD ? download_shown : 1;
+    return i == SSH ? ssh_shown : i == USB ? usb_shown : i == DOWNLOAD ? download_shown : 1;
 }
 
 // La case de l'icône i : UI_TOUCH de côté (la batterie : sa largeur et une demi-marge), toute la barre en hauteur.
@@ -214,10 +225,16 @@ static struct ui_rect clock_back(void) {
     return ui_inset(r, -12);
 }
 
-// La case de l'heure : du bord de l'écran à un demi-écart après le fond noir, toute la barre en hauteur.
-static struct ui_rect clock_hit(void) {
+// La minuterie en marche, à droite de l'heure.
+static struct ui_rect timer_rect(void) {
     struct ui_rect back = clock_back();
-    return (struct ui_rect){0, 0, back.x + back.w + UI_GAP / 2, UI_STATUS_HEIGHT};
+    return (struct ui_rect){back.x + back.w, back.y, 172, back.h};
+}
+
+// La case de l'heure (et de la minuterie) : du bord de l'écran à un demi-écart après, toute la barre en hauteur.
+static struct ui_rect clock_hit(void) {
+    struct ui_rect last = countdown_left_ms() > 0 ? timer_rect() : clock_back();
+    return (struct ui_rect){0, 0, last.x + last.w + UI_GAP / 2, UI_STATUS_HEIGHT};
 }
 
 // L'icône i ; active : en blanc sur noir (le doigt est dessus, ou sa fenêtre est ouverte).
@@ -234,6 +251,7 @@ static void draw_icon(int i, int active) {
     if (active) ui_fill_round(back, UI_RADIUS, BLACK);
     uint32_t ink = active ? WHITE : BLACK, paper = active ? BLACK : WHITE;
     int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    if (i == SSH) icon_ssh(cx, cy, ink);
     if (i == DOWNLOAD) icon_download(cx, cy, ink, paper);
     if (i == USB) icon_usb(cx, cy, ink);
     if (i == HOME) icon_home(cx, cy, ink);
@@ -254,6 +272,21 @@ static void draw_icon(int i, int active) {
     }
 }
 
+// Un petit chronomètre et les minutes qui restent (« 12 min »), si une minuterie est en marche.
+static void draw_timer(void) {
+    struct ui_rect r = timer_rect();
+    ui_fill(r, WHITE);
+    long left = countdown_left_ms();
+    if (left <= 0) return;
+    int cx = r.x + 24, cy = r.y + r.h / 2 + 2;
+    ui_circle(cx, cy, 13, 3, BLACK);
+    ui_line(cx, cy, cx, cy - 7, 3, BLACK);
+    ui_fill((struct ui_rect){cx - 5, cy - 20, 10, 4}, BLACK);
+    char text[32];
+    minutes_text(text, sizeof text, (left + 59999) / 60000);
+    ui_text(cx + 22, r.y + (r.h - UI_TEXT_SMALL) / 2, text, UI_TEXT_SMALL, 0, BLACK);
+}
+
 // L'heure ; active : en blanc sur noir, comme une icône.
 static void draw_clock(int active) {
     struct ui_rect r = clock_rect(), back = clock_back();
@@ -263,6 +296,7 @@ static void draw_clock(int active) {
     char date[64], clock[16];
     status_date(date, sizeof date, clock, sizeof clock);
     ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, clock, UI_TEXT, 1, active ? WHITE : BLACK);
+    draw_timer();
     next_minute = now_ms() + status_ms_to_next_minute();
 }
 
@@ -273,6 +307,7 @@ struct ui_rect ui_status_rect(void) {
 void ui_status_bar(int clock) {
     usb_shown = usb_state() == USB_PC;
     download_shown = downloading();
+    ssh_shown = power_ssh_active();
     ui_fill(ui_status_rect(), WHITE);
     with_clock = clock;
     if (clock) draw_clock(0);
@@ -306,9 +341,9 @@ void status_bar_tick(void) {
         return;
     }
     next_check = now + CHECK_MS;
-    // La clé USB (branchée à un PC) ou le nuage (un téléchargement) apparaît ou part.
-    if ((usb_state() == USB_PC) != usb_shown || downloading() != download_shown) {
-        usb_shown = usb_state() == USB_PC, download_shown = downloading();
+    // La clé USB (branchée à un PC), le nuage (un téléchargement) ou le terminal (ssh) apparaît ou part.
+    if ((usb_state() == USB_PC) != usb_shown || downloading() != download_shown || power_ssh_active() != ssh_shown) {
+        usb_shown = usb_state() == USB_PC, download_shown = downloading(), ssh_shown = power_ssh_active();
         ui_fill(ui_status_rect(), WHITE); // les places changent
         status_bar_redraw();
         ui_show(ui_status_rect());
@@ -340,27 +375,27 @@ static struct ui_rect target_back(int i) {
     return i == CLOCK ? clock_back() : icon_back(i);
 }
 
-// Lance bin/calendar et attend qu'il se termine (comme l'accueil lance une app), puis remet l'écran de l'app.
-// Dans Calendar même : rien, on y est déjà.
-static void open_calendar(int clock) {
-    if (strcmp(program_invocation_short_name, "calendar") != 0) {
+// Lance bin/<name> (calendar, timer) et attend qu'il se termine (comme l'accueil lance une app), puis remet l'écran
+// de l'app. Dans cette app même : rien, on y est déjà.
+static void open_app(const char *name, int clock) {
+    if (strcmp(program_invocation_short_name, name) != 0) {
         char path[512];
-        path_join(path, sizeof path, "bin", "calendar");
+        path_join(path, sizeof path, "bin", name);
         pid_t pid = fork();
         if (pid == 0) {
-            execl(path, "calendar", (char *)NULL);
+            execl(path, name, (char *)NULL);
             perror(path);
             _exit(127);
         }
         int status = 0;
         if (pid > 0) waitpid(pid, &status, 0);
-        // Ce que Calendar a reçu, nous l'avons reçu aussi : on le jette. Il a dessiné : l'état des points est à relire.
+        // Ce que l'app a reçu, nous l'avons reçu aussi : on le jette. Elle a dessiné : l'état des points est à relire.
         ui_flush_input();
         display_forget();
-        ui_app_ended(status); // la maison, touchée dans Calendar
+        ui_app_ended(status); // la maison, touchée dans l'app
     }
     ui_status_bar(clock);
-    ui_show_open(); // le retour de Calendar : avec un flash
+    ui_show_open(); // le retour d'une app : avec un flash
 }
 
 // Ouvre la fenêtre de l'icône i, sous la barre (son icône reste en noir tant qu'elle est ouverte).
@@ -373,7 +408,8 @@ static void open_panel(int i) {
     if (i == CONTROL) {
         control_center(top);
     } else if (i == CLOCK) {
-        if (clock_popup(top)) open_calendar(clock);
+        const char *app = clock_popup(top);
+        if (app) open_app(app, clock);
     } else if (i == BLUETOOTH) {
         uint32_t *before = ui_save(all);
         if (bt_popup(top)) {
@@ -409,7 +445,7 @@ int status_bar_take(const struct ui_event *e) {
     if (e->type == UI_DOWN) {
         held = -1;
         if (e->y >= UI_STATUS_HEIGHT) return 0;
-        for (int i = 0; i < BATTERY; i++) {
+        for (int i = DOWNLOAD; i < BATTERY; i++) { // le terminal ne s'ouvre pas
             if (visible(i) && ui_inside(icon_hit(i), e->x, e->y)) held = i;
         }
         if (with_clock && ui_inside(clock_hit(), e->x, e->y)) held = CLOCK;
@@ -462,7 +498,10 @@ int status_bar_home(void) {
     return wanted;
 }
 
-void status_bar_hold(int on) {
+int status_bar_hold(int on) {
+    int before = busy;
     busy = on;
     held = -1;
+    next_minute = 0; // à la reprise, tout de suite à jour
+    return before;
 }

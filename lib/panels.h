@@ -12,9 +12,9 @@ void control_center(int top);
 // (l'écran n'est alors pas remis : wifi_page va tout recouvrir).
 int wifi_popup(int top);
 
-// L'heure : la date en entier (« Sunday, December 20 ») et « Calendar ». Rend 1 si ce bouton est choisi
-// (l'écran n'est alors pas remis : l'app Calendar va tout recouvrir).
-int clock_popup(int top);
+// L'heure : la date en entier (« Sunday, December 20 »), « Calendar » et « Timer » (sauf éteints dans Settings).
+// Rend l'app choisie (« timer » ; l'écran n'est alors pas remis : elle va tout recouvrir), ou NULL.
+const char *clock_popup(int top);
 
 // Une page avec les réseaux visibles, celui où l'on est coché, page par page (Previous, Next,
 // les boutons de page). Toucher un autre réseau demande son mot de passe (s'il en faut un)

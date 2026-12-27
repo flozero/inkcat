@@ -1,0 +1,126 @@
+<main id="content">
+<section class="hero">
+<div>
+<h1>A new interface for the Kobo Libra Colour</h1>
+<p class="lead">Inkcat replaces Kobo's own interface with one for books, manga, audiobooks, drawing and games. It is free, written in C, and its code is open.</p>
+<p class="actions"><a class="button filled" href="/docs/getting-started/">Get started</a><a class="button" href="https://github.com/flozero/inkcat">Code on GitHub</a></p>
+<p class="small">Only for the Libra Colour. <a href="#before">Read this before you install.</a></p>
+</div>
+<div class="reader"><img src="/shots/home.png" alt="The home screen of Inkcat: the weather, a row of icons, the manga being read, and new chapters" width="840" height="1116"></div>
+</section>
+
+<section class="apps" id="apps">
+<h2>The apps</h2>
+<div class="picker">
+<input type="radio" name="app" id="app-books" checked>
+<input type="radio" name="app" id="app-manga">
+<input type="radio" name="app" id="app-audio">
+<input type="radio" name="app" id="app-words">
+<input type="radio" name="app" id="app-drawing">
+<input type="radio" name="app" id="app-games">
+<input type="radio" name="app" id="app-files">
+<input type="radio" name="app" id="app-weather">
+<input type="radio" name="app" id="app-calendar">
+<input type="radio" name="app" id="app-timer">
+<div class="tiles">
+<label for="app-books">{{icon:books}}<span>Books</span></label>
+<label for="app-manga">{{icon:manga}}<span>Manga</span></label>
+<label for="app-audio">{{icon:audio}}<span>Audio</span></label>
+<label for="app-words">{{icon:words}}<span>Words</span></label>
+<label for="app-drawing">{{icon:drawing}}<span>Drawing</span></label>
+<label for="app-games">{{icon:games}}<span>Games</span></label>
+<label for="app-files">{{icon:files}}<span>Files</span></label>
+<label for="app-weather">{{icon:weather}}<span>Weather</span></label>
+<label for="app-calendar">{{icon:calendar}}<span>Calendar</span></label>
+<label for="app-timer">{{icon:timer}}<span>Timer</span></label>
+</div>
+<div class="texts">
+<div class="on-books"><h3>Books</h3><p>EPUB, PDF, MOBI and FB2. Change the size of the text, search, highlight and write with the pen. Hold an English word to see it in French.</p><p><a href="/docs/books/">More about Books</a></p></div>
+<div class="on-manga"><h3>Manga</h3><p>From MangaDex, from a Suwayomi server, or from your own files. Keep chapters on the reader to read without Wi-Fi.</p><p><a href="/docs/manga/">More about Manga</a></p></div>
+<div class="on-audio"><h3>Audio</h3><p>Audiobooks in MP3, on a Bluetooth headset or speaker. Speed up to 2×, and a sleep timer.</p><p><a href="/docs/audio/">More about Audio</a></p></div>
+<div class="on-words"><h3>Words</h3><p>The words you looked up in your books, each with its sentence. Review them until you know them.</p><p><a href="/docs/books/">More about Words</a></p></div>
+<div class="on-drawing"><h3>Drawing</h3><p>Notebooks for a pen or a finger. With a pen, press harder for a thicker line.</p><p><a href="/docs/drawing/">More about Drawing</a></p></div>
+<div class="on-games"><h3>Games</h3><p>Seven games for two people and one reader: Snake, Sea Duel, Doodle Duo and others.</p><p><a href="/docs/games/">More about Games</a></p></div>
+<div class="on-files"><h3>Files</h3><p>What is on the reader, your WebDAV drives, and files sent from a phone over Wi-Fi.</p><p><a href="/docs/files/">More about Files</a></p></div>
+<div class="on-weather"><h3>Weather</h3><p>Now, the next 16 hours and the next 7 days. No account needed.</p><p><a href="/docs/weather-calendar-timer/">More about Weather</a></p></div>
+<div class="on-calendar"><h3>Calendar</h3><p>The month, one tap on the clock away. It shows dates only, no events.</p><p><a href="/docs/weather-calendar-timer/">More about Calendar</a></p></div>
+<div class="on-timer"><h3>Timer</h3><p>A timer and a stopwatch. Both keep counting while the reader sleeps.</p><p><a href="/docs/weather-calendar-timer/">More about Timer</a></p></div>
+</div>
+<div class="reader">
+<img class="on-books" src="/shots/page.png" alt="A page of Alice's Adventures in Wonderland, one line highlighted in yellow" width="840" height="1116" loading="lazy">
+<img class="on-manga" src="/shots/manga-page.png" alt="A manga page about a cat and a lighthouse" width="840" height="1116" loading="lazy">
+<img class="on-audio" src="/shots/audio.png" alt="The audiobook player: chapter, progress, speed and play buttons" width="840" height="1116" loading="lazy">
+<img class="on-words" src="/shots/words.png" alt="A list of English words with their French translation" width="840" height="1116" loading="lazy">
+<img class="on-drawing" src="/shots/canvas.png" alt="A drawing of a sailing boat and a lighthouse" width="840" height="1116" loading="lazy">
+<img class="on-games" src="/shots/colour-code.png" alt="A game of Colour Code after four tries" width="840" height="1116" loading="lazy">
+<img class="on-files" src="/shots/files.png" alt="The Files app: on device, from phone, add drive" width="840" height="1116" loading="lazy">
+<img class="on-weather" src="/shots/weather.png" alt="The weather in Lisbon: now, the next hours, and seven days" width="840" height="1116" loading="lazy">
+<img class="on-calendar" src="/shots/calendar.png" alt="The month of December, with today in a black circle" width="840" height="1116" loading="lazy">
+<img class="on-timer" src="/shots/timer.png" alt="A 10 minute timer, with Cancel and Pause" width="840" height="1116" loading="lazy">
+</div>
+</div>
+</section>
+
+<section class="best">
+<h2>Sixteen greys in one pass, without a flash</h2>
+<p class="lead">An e-ink screen has to push every dot from one shade to the next. In Inkcat's Best mode, each dot gets its own sequence of pushes, straight from the shade it has to the shade it needs. The sequences were learned by filming the screen with a camera.</p>
+<div class="dots">
+<figure><img src="/shots/fast.png" alt="A face made of black dots and white dots only" width="720" height="720" loading="lazy"><figcaption><strong>Fast</strong> Every dot is black or white.</figcaption></figure>
+<figure><img src="/shots/best.png" alt="The same face, in smooth greys" width="720" height="720" loading="lazy"><figcaption><strong>Best</strong> Every dot has one of sixteen greys.</figcaption></figure>
+</div>
+<p>The same 120 × 120 dots of a book cover (a 1 cm square of the screen), as Inkcat prepares them. <a href="/docs/display-modes/">How the two modes work</a></p>
+</section>
+
+<section class="server">
+<div>
+<h2>A server, if you want one</h2>
+<p class="lead">Inkcat works without it. You host it yourself, and it adds a few things. Cloudflare is supported today, and its free tier is enough.</p>
+<p class="actions"><a class="button" href="/docs/server/">Set up the server</a></p>
+</div>
+<ul class="rows">
+<li><strong>Backups</strong> The last 7 of each reader</li>
+<li><strong>Free books and audiobooks</strong> From Project Gutenberg and LibriVox</li>
+<li><strong>A cloud</strong> Chapters and books shared by your readers</li>
+<li><strong>New manga chapters</strong> Found and downloaded on their own</li>
+<li><strong>Books read aloud</strong> On a Bluetooth headset or speaker</li>
+<li><strong>Updates over Wi-Fi</strong> For the versions you publish</li>
+</ul>
+</section>
+
+<section class="install" id="install">
+<div class="window" id="before">
+<h2>Before you install</h2>
+<ul>
+<li><strong>Only the Kobo Libra Colour.</strong> No other reader is supported.</li>
+<li><strong>It changes how the reader starts,</strong> as root. If something goes wrong, the reader may not start any more.</li>
+<li><strong>The last way out is a factory reset,</strong> which erases everything on the reader.</li>
+<li><strong>Books bought from Kobo do not open,</strong> because of their protection (DRM).</li>
+</ul>
+</div>
+<div>
+<h2>Install</h2>
+<ol>
+<li>Download the installer and open it.</li>
+<li>Plug in the reader with a USB cable.</li>
+<li>Touch Install, then eject the reader. It does the rest.</li>
+</ol>
+<p class="actions"><a class="button filled" href="{{download}}/inkcat-installer-windows.exe">Windows</a><a class="button filled" href="{{download}}/inkcat-installer-mac.zip">Mac</a><a class="button filled" href="{{download}}/inkcat-installer-linux">Linux</a></p>
+<p>The same installer brings Kobo's interface back, or removes Inkcat. Your files and books stay.</p>
+<p><a href="/docs/install/">Read the install guide</a> first: your computer will ask if you trust the installer.</p>
+<p>You would rather not run it? <a href="/docs/install/#by-hand-without-the-installer">Install it by hand</a>, with git and a terminal.</p>
+</div>
+</section>
+
+<section class="server" id="sponsor">
+<div>
+<h2>Help it grow</h2>
+<p class="lead">Inkcat is free, and stays free. Sponsors pay for the readers to test on, and for the time to support them.</p>
+<p class="actions"><a class="button filled" href="https://github.com/sponsors/flozero">Sponsor on GitHub</a></p>
+</div>
+<ul class="rows">
+<li><strong>More Kobo readers</strong> One of each is needed to adapt the screen and test. First the Clara Colour and the Clara BW</li>
+<li><strong>More places to host the server</strong> Your own computer or a NAS, not only Cloudflare</li>
+<li><strong>More languages in the dictionary</strong> Today, English to French only</li>
+</ul>
+</section>
+</main>

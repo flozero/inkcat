@@ -1,0 +1,194 @@
+/* Le design de la liseuse (lib/ui.h) : noir sur blanc, traits de 4, filets de 2, arrondis de 20, Noto Sans.
+   Ce qu'on touche devient noir, d'un coup, comme l'encre. La couleur : seulement dans les captures et le chat.
+   Valeurs écrites en clair, sans variables : les vieux navigateurs des liseuses ne les connaissent pas. */
+@font-face { font-family: "Noto Sans"; src: url(/fonts/NotoSans-Regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url(/fonts/NotoSans-Bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0 auto; max-width: 1280px; padding: 0 32px; background: #fff; color: #000; font: 20px/1.5 "Noto Sans", sans-serif; }
+h1, h2, h3 { line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: 64px; letter-spacing: -.02em; }
+h2 { font-size: 44px; letter-spacing: -.015em; }
+h3 { font-size: 28px; }
+p { margin: 20px 0; max-width: 34em; text-wrap: pretty; }
+ul, ol { margin: 20px 0; padding-left: 1.2em; }
+li { margin: 8px 0; max-width: 34em; }
+img { display: block; max-width: 100%; height: auto; }
+figure { margin: 0; }
+a { color: #000; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a:hover { background: #000; color: #fff; }
+:focus-visible { outline: 4px solid #000; outline-offset: 4px; }
+.lead { font-size: 24px; line-height: 1.45; }
+.small { font-size: 18px; }
+.sr, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip:focus { position: absolute; left: 32px; top: 8px; z-index: 1; padding: 12px 20px; background: #000; color: #fff; }
+
+/* La barre du haut : la barre d'état. */
+.bar { display: flex; justify-content: space-between; align-items: center; height: 88px; border-bottom: 2px solid #000; }
+.bar a { display: inline-block; padding: 10px 20px; border-radius: 20px; text-decoration: none; font-weight: 700; }
+.bar .name { margin-left: -20px; font-size: 28px; }
+.bar nav { margin-right: -20px; }
+
+/* Les boutons : pleins ou à contour. */
+.actions { display: flex; flex-wrap: wrap; gap: 16px; max-width: none; }
+.button { display: inline-block; padding: 14px 32px; border: 4px solid #000; border-radius: 20px; background: #fff; font-weight: 700; text-decoration: none; }
+.button:hover, .filled { background: #000; color: #fff; }
+.filled:hover { background: #fff; color: #000; }
+
+/* Une fenêtre : son bord noir en bas à droite est celui de la liseuse (ui_modal). */
+.window { border: 4px solid #000; border-radius: 20px; padding: 40px 44px; background: #fff; box-shadow: 10px 10px 0 #000; }
+
+/* La Libra : un cadre, et ses deux boutons de page sur le côté large. */
+.reader { position: relative; border: 4px solid #000; border-radius: 40px; padding: 24px 84px 24px 24px; background: #fff; }
+.reader::before, .reader::after { content: ""; position: absolute; right: 26px; width: 28px; height: 92px; border: 4px solid #000; border-radius: 14px; }
+.reader::before { bottom: 50%; margin-bottom: 8px; }
+.reader::after { top: 50%; margin-top: 8px; }
+.reader img { border: 2px solid #000; width: 100%; }
+
+section { padding: 112px 0 0; }
+.hero { padding-top: 72px; }
+
+/* Les apps : des boutons radio, une icône chacun ; choisie, elle montre son écran. */
+.picker { position: relative; margin-top: 40px; }
+.picker input { position: absolute; opacity: 0; }
+.tiles label { display: block; padding: 0 0 8px; text-align: center; font-weight: 700; font-size: 18px; cursor: pointer; }
+.tiles svg { display: block; width: 100%; max-width: 104px; margin: 0 auto 6px; border-radius: 20px; }
+.texts h3 { margin-top: 8px; }
+.texts p { font-size: 22px; }
+.texts > div, .picker .reader img { display: none; }
+.tiles label:hover svg,
+#app-books:checked ~ .tiles [for="app-books"] svg, #app-manga:checked ~ .tiles [for="app-manga"] svg,
+#app-audio:checked ~ .tiles [for="app-audio"] svg, #app-words:checked ~ .tiles [for="app-words"] svg,
+#app-drawing:checked ~ .tiles [for="app-drawing"] svg, #app-games:checked ~ .tiles [for="app-games"] svg,
+#app-files:checked ~ .tiles [for="app-files"] svg, #app-weather:checked ~ .tiles [for="app-weather"] svg,
+#app-calendar:checked ~ .tiles [for="app-calendar"] svg, #app-timer:checked ~ .tiles [for="app-timer"] svg { background: #000; color: #fff; }
+.tiles label:hover .paper,
+#app-books:checked ~ .tiles [for="app-books"] .paper, #app-manga:checked ~ .tiles [for="app-manga"] .paper,
+#app-words:checked ~ .tiles [for="app-words"] .paper, #app-files:checked ~ .tiles [for="app-files"] .paper,
+#app-weather:checked ~ .tiles [for="app-weather"] .paper { fill: #000; }
+#app-books:checked ~ * .on-books, #app-manga:checked ~ * .on-manga, #app-audio:checked ~ * .on-audio,
+#app-words:checked ~ * .on-words, #app-drawing:checked ~ * .on-drawing, #app-games:checked ~ * .on-games,
+#app-files:checked ~ * .on-files, #app-weather:checked ~ * .on-weather, #app-calendar:checked ~ * .on-calendar,
+#app-timer:checked ~ * .on-timer { display: block; }
+#app-books:focus-visible ~ .tiles [for="app-books"], #app-manga:focus-visible ~ .tiles [for="app-manga"],
+#app-audio:focus-visible ~ .tiles [for="app-audio"], #app-words:focus-visible ~ .tiles [for="app-words"],
+#app-drawing:focus-visible ~ .tiles [for="app-drawing"], #app-games:focus-visible ~ .tiles [for="app-games"],
+#app-files:focus-visible ~ .tiles [for="app-files"], #app-weather:focus-visible ~ .tiles [for="app-weather"],
+#app-calendar:focus-visible ~ .tiles [for="app-calendar"], #app-timer:focus-visible ~ .tiles [for="app-timer"] { outline: 4px solid #000; border-radius: 20px; }
+/* L'ouverture d'une app, avec son flash : noir, blanc, puis l'écran. */
+@media (prefers-reduced-motion: no-preference) {
+  .picker .reader img { animation: flash .4s steps(1); }
+  @keyframes flash { 0% { filter: brightness(0); } 45% { filter: brightness(0) invert(1); } 100% { filter: none; } }
+}
+
+.best .lead { max-width: 38em; }
+.dots { display: flex; gap: 32px; margin: 48px 0 32px; }
+.dots figure { flex: 1; }
+.dots img { width: 100%; border: 4px solid #000; image-rendering: pixelated; }
+.dots figcaption { margin-top: 12px; }
+
+/* Une liste de la liseuse : une ligne, son détail, un filet. */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { margin: 0; padding: 16px 0; max-width: none; border-bottom: 2px solid #000; font-size: 18px; }
+.rows strong { display: block; font-size: 22px; }
+
+.install .window h2 { font-size: 36px; }
+.install .window ul { list-style: none; margin: 16px 0 0; padding: 0; }
+.install .window li { margin: 0; padding: 14px 0; border-top: 2px solid #000; }
+.install .window li:first-child { border: 0; }
+
+code { font: .9em/1.5 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; background: #eee; padding: .1em .3em; border-radius: 6px; overflow-wrap: anywhere; }
+pre { margin: 24px 0; padding: 20px 24px; border: 2px solid #000; border-radius: 20px; overflow-x: auto; font-size: 18px; }
+pre code { padding: 0; background: none; overflow-wrap: normal; }
+
+footer { margin-top: 128px; padding: 48px 0 56px; border-top: 2px solid #000; }
+footer a { margin-right: 20px; }
+footer p + p a { margin: 0; }
+.cat { image-rendering: pixelated; width: 184px; }
+.lost { padding: 96px 0 0; }
+
+/* Les docs. */
+.docs main { padding-top: 56px; min-width: 0; max-width: 780px; }
+.docs h1 { font-size: 52px; }
+.docs main > h2 { margin-top: 64px; font-size: 34px; scroll-margin-top: 24px; }
+.docs main > h3 { margin-top: 40px; font-size: 24px; }
+.shots { display: flex; gap: 24px; margin: 32px 0; }
+.shots img { width: calc(50% - 12px); min-width: 0; border: 4px solid #000; border-radius: 20px; }
+.note { margin: 32px 10px 42px 0; padding: 20px 28px; }
+.note p { margin: 0; }
+.table { margin: 24px 0; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 18px; }
+th, td { padding: 14px 24px 14px 0; border-bottom: 2px solid #000; text-align: left; vertical-align: top; }
+td:last-child, th:last-child { padding-right: 0; }
+td:first-child { font-weight: 700; }
+td:first-child code { overflow-wrap: normal; white-space: nowrap; font-weight: 400; }
+thead th { border-bottom-width: 4px; }
+.menu ul { list-style: none; margin: 0; padding: 0; }
+.menu li { margin: 0; border-bottom: 2px solid #000; }
+.menu li a { display: block; position: relative; padding: 12px 40px 12px 0; text-decoration: none; }
+.menu li a::after { content: ""; position: absolute; right: 8px; top: 50%; width: 10px; height: 10px; margin-top: -7px; border: solid currentColor; border-width: 3px 3px 0 0; transform: rotate(45deg); }
+.menu li a:hover, .menu [aria-current] { margin: 0 -16px; padding-left: 16px; padding-right: 56px; border-radius: 20px; background: #000; color: #fff; }
+.menu li a:hover::after, .menu [aria-current]::after { right: 24px; }
+.menu [aria-current] { font-weight: 700; }
+.menu .wide { display: none; }
+.menu summary { padding: 16px 0; border-bottom: 2px solid #000; font-weight: 700; cursor: pointer; }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 88px; padding-top: 32px; border-top: 2px solid #000; }
+.pager > :first-child, .pager > :last-child { min-width: 152px; text-align: center; }
+.pager > span { font-weight: 700; }
+
+@media (min-width: 960px) {
+  .hero, .install, .server { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 80px; align-items: center; }
+  .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 72px; }
+  .install, .server { align-items: start; }
+  .picker { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 72px; }
+  .tiles { grid-column: 1; grid-row: 1; }
+  .texts { grid-column: 1; grid-row: 2; padding-top: 32px; }
+  .picker .reader { grid-column: 2; grid-row: 1 / 3; align-self: start; }
+  footer { display: flex; gap: 48px; align-items: center; }
+  .docs-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 88px; }
+  .docs .menu { padding-top: 56px; }
+  .menu details { display: none; }
+  .menu .wide { display: block; position: sticky; top: 24px; }
+}
+@supports (display: grid) {
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 8px; }
+}
+@media (max-width: 959px) {
+  .hero .reader, .texts { margin-top: 32px; }
+  .hero .reader, .picker .reader { max-width: 560px; }
+  .install > div + div, .server > * + * { margin-top: 56px; }
+}
+@media (max-width: 600px) {
+  body { padding: 0 20px; font-size: 18px; }
+  h1, .docs h1 { font-size: 40px; }
+  h2 { font-size: 32px; }
+  .docs main > h2 { font-size: 28px; margin-top: 48px; }
+  .lead { font-size: 20px; }
+  .texts p { font-size: 18px; }
+  section { padding-top: 80px; }
+  .hero, .docs main { padding-top: 40px; }
+  .bar { height: 72px; }
+  .bar .name { font-size: 24px; }
+  .bar a { padding: 10px 14px; }
+  .bar .name { margin-left: -14px; }
+  .bar nav { margin-right: -14px; }
+  .button { padding: 12px 24px; }
+  .hero .button { flex: 1 1 auto; text-align: center; }
+  .reader { border-radius: 28px; padding: 14px 52px 14px 14px; }
+  .reader::before, .reader::after { right: 14px; width: 22px; height: 60px; border-radius: 11px; }
+  .tiles label { font-size: 13px; }
+  .tiles { gap: 12px 4px; }
+  .dots { gap: 12px; }
+  .dots img { border-width: 2px; }
+  .dots figcaption { font-size: 16px; }
+  .window { padding: 24px 22px; margin-right: 10px; }
+  .install .window h2 { font-size: 28px; }
+  pre { padding: 16px; font-size: 15px; }
+  .shots { gap: 12px; }
+  .shots img { width: calc(50% - 6px); border-width: 2px; border-radius: 12px; }
+  table { font-size: 16px; }
+  th, td { padding-right: 16px; }
+  .pager > :first-child, .pager > :last-child { min-width: 118px; }
+}
+@media (max-width: 360px) { td:first-child code { white-space: normal; } }

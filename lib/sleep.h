@@ -1,6 +1,6 @@
 // La veille, pour toutes les apps : un appui sur le bouton de marche, ou rien touché (ni l'écran, ni un
 // bouton) pendant 5 minutes. L'écran de veille (le chat, l'heure en grand, la date, la météo) reste affiché, l'heure
-// mise à jour chaque minute ; la liseuse dort entre deux (lib/power.h). Un bouton (marche ou page) réveille :
+// mise à jour chaque minute (avec la minuterie et le chrono en marche) ; la liseuse dort entre deux (lib/power.h). Un bouton (marche ou page) réveille :
 // l'écran d'avant revient tel quel, sans flash.
 //
 // ui_wait s'en occupe : une app n'a rien à faire. Une app qui lit le tactile elle-même (les notes) appelle
@@ -30,7 +30,7 @@ void sleep_now(const char *why);
 // montre l'heure et le widget de l'app (draw, dans r) ; un toucher dedans va à tap (il se redessine après),
 // tick est appelé deux fois par seconde (la piste suivante), woke au réveil (l'app redessine son écran, en
 // mémoire). Le bouton de marche réveille ; 5 minutes sans son (en pause) : la vraie veille.
-// NULL : pas de widget (l'app sort de son lecteur).
+// NULL : pas de widget (l'app sort de son lecteur). sleep_set_widget rend celui d'avant.
 struct sleep_widget {
     int (*active)(void);
     void (*draw)(struct ui_rect r);
@@ -38,4 +38,6 @@ struct sleep_widget {
     void (*tick)(void);
     void (*woke)(void);
 };
-void sleep_set_widget(const struct sleep_widget *w);
+const struct sleep_widget *sleep_set_widget(const struct sleep_widget *w);
+// 1 pendant la veille éveillée.
+int sleep_awake(void);

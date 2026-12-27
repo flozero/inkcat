@@ -1,7 +1,7 @@
 // L'écran du démarrage, dessiné par start.sh (à la place de l'animation de Kobo) :
 // un titre en grand au milieu, puis quelques lignes dessous. Affiché avec un flash, puis l'app s'arrête.
 //
-//   bootscreen "kobo-os" "Starting..."
+//   bootscreen "Inkcat" "Starting..."
 //   bootscreen "Home keeps crashing" "Retrying in 30 s" "ssh root@192.168.1.20"
 //
 // Pas de toucher ni de boutons : seulement l'écran et les polices, pour dépendre de peu de choses.
@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     if (text_load(TEXT_REGULAR, path_join(path, sizeof path, "fonts", "NotoSans-Regular.ttf")) < 0) return 1;
     text_load(TEXT_BOLD, path_join(path, sizeof path, "fonts", "NotoSans-Bold.ttf"));
 
-    const char *title = argc > 1 ? argv[1] : "kobo-os";
+    const char *title = argc > 1 ? argv[1] : "Inkcat";
     int lines = argc > 2 ? argc - 2 : 0;
     int height = TITLE_SIZE + lines * (LINE_SIZE + LINE_GAP);
     int y = (screen.height - height) / 2;

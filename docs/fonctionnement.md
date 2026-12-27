@@ -28,7 +28,7 @@ tools/kobo log                         # ce que l'app a écrit
 
 ## Boot
 
-La liseuse démarre sur kobo-os, sans Nickel. Le `rcS` de Kobo (`/etc/init.d/rcS`) est changé à trois endroits
+La liseuse démarre sur Inkcat, sans Nickel. Le `rcS` de Kobo (`/etc/init.d/rcS`) est changé à trois endroits
 (`tools/boot/patch-rcs.sh` ; l'original : `/etc/init.d/rcS.orig` sur la liseuse) :
 `boot.sh` au lieu de Nickel, pas d'animation Kobo, pas de mise à jour Kobo (`Kobo.tgz`, `KoboRoot.tgz`).
 `boot.sh` choisit la version à démarrer (voir « Mises à jour ») et lance `start.sh` : le wifi d'abord (pour ssh), l'heure par NTP, puis l'accueil en boucle ;
@@ -36,9 +36,9 @@ s'il plante 3 fois de suite : un écran d'erreur et un nouvel essai toutes les 3
 Mesuré : l'accueil est là ~9 s après le début du système, le réseau ~8 s, ssh ~21 s après `reboot`.
 
 ```sh
-tools/kobo install-boot   # démarrer sur kobo-os (sans risque à relancer)
+tools/kobo install-boot   # démarrer sur Inkcat (sans risque à relancer)
 tools/kobo nickel         # redémarrer sur Nickel (drapeau use-nickel)
-tools/kobo os             # revenir sur kobo-os
+tools/kobo os             # revenir sur Inkcat
 tools/kobo uninstall-boot # remettre le rcS d'origine
 tools/kobo log boot       # le journal du démarrage
 ```
@@ -110,10 +110,12 @@ Sur la liseuse, tout est dans `/mnt/onboard/.adds/kobo-os/` : `bin/<app>`, `font
 Sur le PC, `build/` a la même forme (`fonts` et `certs` sont des liens). `lib/paths.h` trouve ces dossiers à partir de l'exécutable.
 
 La barre d'état, en haut de chaque écran de chaque app (l'heure à gauche, l'accueil compris) : l'heure (la
-toucher : la date et « Calendar »), le centre de contrôle (luminosité, chaleur, l'affichage : voir plus bas, Swap page buttons), le wifi (le réseau actuel, puis une page avec tous les réseaux, par
+toucher : la date, « Calendar » et « Timer » ; à côté, les minutes qui restent d'une minuterie en marche), le centre de contrôle (luminosité, chaleur, l'affichage : voir plus bas, Swap page buttons), le wifi (le réseau actuel, puis une page avec tous les réseaux, par
 `wpa_cli`), rafraîchir l'écran (un flash) et la batterie. La barre de titre de l'app est dessous. Dans les lecteurs
 (mangas, livres) et sur la page d'un carnet, elle n'apparaît qu'avec le menu. L'accueil : la météo en haut, puis une rangée d'icônes, comme sur un téléphone : Reading (un écran avec
-`bin/mangas`, `bin/livres`, `bin/audiobooks` et `bin/words`), Drawing (`bin/notes`), `bin/files`, Games (`bin/games`), Settings : une app absente a « soon » sous son nom.
+`bin/mangas`, `bin/livres`, `bin/audiobooks` et `bin/words`), Drawing (`bin/notes`), `bin/files`, Games (`bin/games`), Timer (`bin/timer`), Settings : une app absente a « soon » sous son nom.
+Settings → Apps (`apps/home/apps_screen.c`) éteint celles qu'on ne veut pas, la météo comprise (`"hide_games": true` dans
+`data/system/settings.json`) : plus de tuile, de « Continue reading » ni de recherche en fond ; leurs données restent.
 
 Dessous (`apps/home/resume.c`) :
 - « Continue reading » : la dernière lecture, manga ou livre (`data/<app>/recent.json`, `lib/recent.h`). La toucher rouvre
@@ -132,7 +134,7 @@ jour), les jours de suite, les chapitres de manga finis. Compté d'une page tour
 
 | Dossier | Contenu |
 |---|---|
-| `apps/` | les programmes : `home` (l'accueil), `bootscreen` (l'écran du démarrage), `bootmenu` (quelle version démarrer), `update` (les mises à jour), `backup` (la sauvegarde, en fond : voir plus bas), `mangas` (bibliothèque et lecteur de mangas), `livres` (les livres : EPUB, PDF…), `audiobooks` (les livres audio, en Bluetooth), `words` (le carnet de mots), `notes` (Drawing : des dessins au doigt ou au stylet), `meteo` (la météo), `files` (les fichiers et les drives WebDAV), `calendar` (le calendrier, ouvert depuis l'heure), `games` (les jeux à deux), `snake` |
+| `apps/` | les programmes : `home` (l'accueil), `bootscreen` (l'écran du démarrage), `bootmenu` (quelle version démarrer), `usbscreen` (l'écran du mode données, avec « Disconnect »), `update` (les mises à jour), `backup` (la sauvegarde, en fond : voir plus bas), `mangas` (bibliothèque et lecteur de mangas), `livres` (les livres : EPUB, PDF…), `audiobooks` (les livres audio, en Bluetooth), `words` (le carnet de mots), `notes` (Drawing : des dessins au doigt ou au stylet), `meteo` (la météo), `files` (les fichiers et les drives WebDAV), `calendar` (le calendrier, ouvert depuis l'heure), `timer` (la minuterie et le chronomètre), `games` (les jeux à deux), `snake` |
 | `lib/` | ce qui sert à tous (voir plus bas) |
 | `fonts/` | Noto Sans, normale et grasse |
 | `images/` | `sleep-cat.png` : le chat de la veille, un pixel par point |
@@ -157,6 +159,7 @@ jour), les jours de suite, les chapitres de manga finis. Compté d'une page tour
 | `forecast.h`, `weather.h`, `weather_icons.h` | la météo d'Open-Meteo (la ville, les prévisions gardées), l'unité, la mise à jour en fond, ses icônes |
 | `backup.h`, `backup_files.h` | la sauvegarde sur le serveur : envoyer, la liste, remettre ; ce qui est gardé, l'archive |
 | `pen_ink.h` | l'encre tout de suite au stylet (A2, morceau par morceau) : Drawing, les livres, Doodle Duo |
+| `countdown.h`, `stopwatch.h` | la minuterie (son état, « Time's up » dans `ui_wait`, pour toutes les apps) et le chronomètre |
 | `sleep.h`, `power.h` | la veille (dans `ui_wait`, pour toutes les apps) ; la liseuse endormie : éclairage, wifi, suspend, alarme du RTC |
 | `reader_menu.h` | le menu des lecteurs (mangas, livres) |
 | `screen`, `text`, `touch`, `buttons`, `input`, `image`, `timing`, `cpu` | l'écran, le texte, le doigt, les boutons, l'attente, les images (JPEG, PNG, WebP, PGM), le temps, la vitesse du processeur |
@@ -166,10 +169,10 @@ Sur la liseuse (wifi, mesuré) : première requête HTTPS ~230 ms (avec la lectu
 ## La veille (lib/sleep, lib/power)
 
 Le bouton de marche, ou 5 minutes sans toucher l'écran ni un bouton : l'écran de veille (l'heure en grand, la date,
-la météo, le chat), l'heure mise à jour chaque minute. N'importe quel bouton réveille : le même écran revient, avec un flash (sans, la trace du chat et de l'heure reste).
+la météo, le chat, la minuterie et le chronomètre en marche), l'heure mise à jour chaque minute. N'importe quel bouton réveille : le même écran revient, avec un flash (sans, la trace du chat et de l'heure reste).
 Pendant la veille : éclairage éteint, wifi coupé (`tools/boot/wifi.sh down`, revenu en fond au réveil), la liseuse
 endormie (`mem`, comme KOReader : `state-extended`, 3 s, sync ; à 2 s, le driver de l'écran refusait), réveillée chaque minute par l'alarme du RTC pour
-l'heure. Branchée : pas de suspend (le noyau MediaTek peut s'y bloquer), juste l'écran et l'éclairage éteint. Si le
+l'heure, et à la fin d'une minuterie. Branchée : pas de suspend (le noyau MediaTek peut s'y bloquer), juste l'écran et l'éclairage éteint. Si le
 noyau refuse : on réessaie à la minute suivante ; cinq fois de suite, on reste éveillé, l'écran d'avant revient. Pas de veille automatique pendant une session ssh.
 Chaque étape va dans le journal de l'app (`sleep: …`, avec l'heure).
 
@@ -370,7 +373,7 @@ L'économie d'énergie du wifi (`iwconfig wlan0 power on`) n'y change rien : 127
 
 ## Livres
 
-`bin/livres` (« Books », dans Reading) : les livres par MuPDF 1.28.7 (`third_party/mupdf`, AGPL, comme kobos). EPUB, FB2, MOBI (le texte se met en page à la taille de l'écran), PDF, CBZ, XPS (des pages fixes).
+`bin/livres` (« Books », dans Reading) : les livres par MuPDF 1.28.7 (`third_party/mupdf`, AGPL, comme Inkcat). EPUB, FB2, MOBI (le texte se met en page à la taille de l'écran), PDF, CBZ, XPS (des pages fixes).
 Les livres achetés chez Kobo (DRM, dans `.kobo/kepub/`) ne sont pas lus ; un livre qui ne s'ouvre pas :
 « This book can't be opened (protected or damaged) ».
 
@@ -476,7 +479,7 @@ Les données : Open-Meteo, sans clé (prévisions et recherche de ville). La vil
 liseuse (`/etc/localtime` → Toronto). Mises à jour à l'ouverture, avec « Refresh » et toutes les 30 minutes ;
 sans réseau, les dernières gardées (« Updated 18:07 »). Les données : `data/meteo/place.json`, `data/meteo/forecast.json`.
 
-Sur l'accueil, en haut : l'icône, la température, le temps en mots, le max et le min du jour, la
+Sur l'accueil, en haut, sur deux lignes : l'icône, la température, le temps en mots, puis le max et le min du jour, la
 ville (et « 3 h ago » si les données ont plus d'une heure). Mises à jour en fond (un processus à part) quand elles ont
 plus de 30 minutes et que le wifi est là : l'accueil ne les attend jamais. La toucher : Location (la recherche de
 ville), Units (°C / °F, `"temperature_unit"` dans `data/system/settings.json`), « Open Weather » (la seule entrée de l'app Météo : pas de tuile).
@@ -490,6 +493,17 @@ choix de la ville), `lib/weather_icons.h`. Pour essayer sans réseau : `WEATHER_
 sur l'accueil : on l'ouvre en touchant l'heure de la barre d'état, puis « Calendar », depuis n'importe quelle app ;
 la flèche retour ramène à cette app. Les boutons de page changent de mois ; « Today » (à droite du titre, quand
 un autre mois est affiché) revient au mois d'aujourd'hui. Pas d'événements.
+
+## Timer
+
+`bin/timer` : une minuterie (des durées toutes faites, ou + et − ; 23 h 59 au plus) et un chronomètre (99 tours). La
+tuile de l'accueil, ou l'heure de la barre d'état, puis « Timer ». Les deux continuent sans l'app, en veille et après un
+redémarrage : `data/timer/timer.json` garde l'heure de fin, `data/timer/stopwatch.json` l'heure de départ.
+
+À la fin (`lib/countdown.h`), dans n'importe quelle app : « Time's up », Stop ou « +5 min » ; la lumière clignote
+doucement une minute au plus, puis revient à son réglage ; des bips dans le casque Bluetooth s'il est connecté et que
+rien ne joue. En veille, la liseuse se réveille à l'heure de fin. Éteinte à ce moment-là, elle sonne au démarrage
+suivant (« ended at 14:05 »).
 
 ## Files
 

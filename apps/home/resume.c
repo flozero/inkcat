@@ -10,6 +10,7 @@
 #include "json_file.h"
 #include "paths.h"
 #include "recent.h"
+#include "settings.h"
 #include "update_row.h"
 #include "wifi.h"
 
@@ -30,9 +31,10 @@ static const char *recent_app; // celle de la dernière lecture : mangas ou livr
 static struct news news[NEWS_ROWS];
 static int news_count;
 
-static int installed(const char *app) {
+// 1 si l'app est là, et pas éteinte dans Settings → Apps.
+static int available(const char *app) {
     char path[512];
-    return access(path_join(path, sizeof path, "bin", app), X_OK) == 0;
+    return !app_hidden(app) && access(path_join(path, sizeof path, "bin", app), X_OK) == 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -44,7 +46,7 @@ static void load_recent(void) {
     recent_app = NULL;
     for (int i = 0; i < 2; i++) {
         struct recent r;
-        if (!installed(apps[i]) || !recent_load(apps[i], &r)) continue;
+        if (!available(apps[i]) || !recent_load(apps[i], &r)) continue;
         if (recent_app && r.when <= recent.when) continue;
         recent = r;
         recent_app = apps[i];
@@ -82,7 +84,7 @@ static void add_news(const struct news *n) {
 static void load_news(void) {
     memset(news, 0, sizeof news);
     news_count = 0;
-    if (!installed("mangas")) return;
+    if (!available("mangas")) return;
     cJSON *library = read_mangas("library.json"), *found = read_mangas("news.json");
     const cJSON *item;
     cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(library, "series")) {
@@ -141,7 +143,7 @@ static pid_t check;       // le programme qui cherche (0 : aucun)
 static time_t next_check; // pas avant
 
 static void start_check(void) {
-    if (time(NULL) < next_check || !installed("mangas") || wifi_offline()) return;
+    if (time(NULL) < next_check || !available("mangas") || wifi_offline()) return;
     char path[512];
     path_join(path, sizeof path, "bin", "mangas");
     fflush(stdout);

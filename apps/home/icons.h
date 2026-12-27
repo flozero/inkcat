@@ -5,7 +5,7 @@
 
 #include "ui.h"
 
-// Les tuiles : dans la zone r, centrées.
+// Les tuiles : centrées dans la zone r (un carré), et à sa taille.
 void icon_reading(struct ui_rect r, uint32_t ink, uint32_t paper);
 void icon_mangas(struct ui_rect r, uint32_t ink, uint32_t paper);
 void icon_books(struct ui_rect r, uint32_t ink, uint32_t paper);
@@ -16,3 +16,4 @@ void icon_games(struct ui_rect r, uint32_t ink, uint32_t paper);
 void icon_settings(struct ui_rect r, uint32_t ink, uint32_t paper);
 void icon_audiobooks(struct ui_rect r, uint32_t ink, uint32_t paper);
 void icon_words(struct ui_rect r, uint32_t ink, uint32_t paper);
+void icon_timer(struct ui_rect r, uint32_t ink, uint32_t paper);

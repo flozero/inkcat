@@ -7,6 +7,7 @@
 #include "buttons.h"
 #include "display.h"
 #include "download_status.h"
+#include "settings.h"
 #include "status_bar.h"
 #include "status.h"
 #include "timing.h"
@@ -259,15 +260,17 @@ static struct ui_rect more_rect(struct ui_rect popup) {
                             UI_BUTTON_HEIGHT};
 }
 
-// Attend qu'une petite fenêtre (déjà dessinée et affichée, son bouton en bas) se ferme : son bouton
-// (rend 1, l'écran n'est pas remis : l'appelant va le recouvrir), ou un toucher à côté (rend 0).
-static int popup_wait(struct ui_rect popup, struct ui_rect area, uint32_t *under, struct ui_rect button) {
+// Attend qu'une petite fenêtre (déjà dessinée et affichée) se ferme : un de ses boutons (rend 1 pour le premier,
+// 2 pour le suivant ; l'écran n'est pas remis : l'appelant va le recouvrir), ou un toucher à côté (rend 0).
+static int popup_wait(struct ui_rect popup, struct ui_rect area, uint32_t *under, const struct ui_rect *buttons, int count) {
     int result = -1;
     while (result < 0) {
         struct ui_event e;
         int type = ui_wait(&e, -1);
-        if (type == UI_TAP && ui_inside(button, e.x, e.y)) result = 1;
-        else if ((type == UI_TAP && !ui_inside(popup, e.x, e.y)) || (type == UI_SWIPE && e.direction == UI_SWIPE_UP)) result = 0;
+        for (int i = 0; type == UI_TAP && i < count; i++) {
+            if (ui_inside(buttons[i], e.x, e.y)) result = i + 1;
+        }
+        if ((type == UI_TAP && !ui_inside(popup, e.x, e.y)) || (type == UI_SWIPE && e.direction == UI_SWIPE_UP)) result = 0;
     }
     ui_restore(area, under);
     free(under);
@@ -454,20 +457,30 @@ void download_popup(int top) {
 }
 
 // ---------------------------------------------------------------------------
-// L'heure : la date en entier, et « Calendar »
+// L'heure : la date en entier, « Calendar » et « Timer »
 // ---------------------------------------------------------------------------
 
-int clock_popup(int top) {
-    struct ui_rect popup = {UI_MODAL_SIDE, top, UI_MODAL_WIDTH, PAD + HEADER + UI_GAP / 2 + UI_BUTTON_HEIGHT + PAD};
-    struct ui_rect area = with_shadow(popup), button = more_rect(popup);
+const char *clock_popup(int top) {
+    static const char *const programs[] = {"calendar", "timer"}, *const labels[] = {"Calendar", "Timer"};
+    int shown[2], count = 0; // sans les apps éteintes dans Settings
+    for (int i = 0; i < 2; i++) {
+        if (!app_hidden(programs[i])) shown[count++] = i;
+    }
+    struct ui_rect popup = {UI_MODAL_SIDE, top, UI_MODAL_WIDTH, PAD + UI_TEXT_TITLE + PAD};
+    if (count) popup.h += UI_GAP + UI_BUTTON_HEIGHT;
+    struct ui_rect area = with_shadow(popup), buttons[2];
     uint32_t *under = ui_save(area);
     ui_modal(popup);
     char date[64], clock[16];
     status_date(date, sizeof date, clock, sizeof clock);
     ui_modal_header(popup, date, NULL, 0);
-    ui_button(button, "Calendar", UI_PLAIN);
+    for (int i = 0; i < count; i++) {
+        buttons[i] = count == 1 ? more_rect(popup) : wifi_half(popup, i);
+        ui_button(buttons[i], labels[shown[i]], UI_PLAIN);
+    }
     ui_show(area);
-    return popup_wait(popup, area, under, button);
+    int chosen = popup_wait(popup, area, under, buttons, count);
+    return chosen ? programs[shown[chosen - 1]] : NULL;
 }
 
 // La page des réseaux : une liste, page par page (ui_pager).

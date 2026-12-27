@@ -7,6 +7,10 @@
                               la privée dans ~/.config/kobo-os/update-key.pem (jamais dans le dépôt)
   tools/release build NOTES   compile et range les fichiers dans server/releases/public, la liste dans build/release.json
                               NOTES : ce qui change, montré sur la liseuse, en mots simples ; un point par ligne (ou par « ; »)
+  tools/release package NOTES le fichier de l'app d'installation (installer/) : build/package/inkcat-VERSION.zip, et sa
+                              signature à côté. Sans commit, la version s'appelle dev-…, pour essayer
+  tools/release installer     l'app d'installation, prête à télécharger : build/installer/inkcat-installer-windows.exe,
+                              -mac.zip et -linux. Pour un essai : $INSTALLER_KEY et $INSTALLER_RELEASES (installer/release.go)
   tools/release sign          signe la liste avec la clé privée de $UPDATE_PRIVATE_KEY (le texte du .pem)
 
 Après build et sign : npx wrangler deploy -c releases/wrangler.toml, dans server/ (publish le fait).
@@ -16,9 +20,12 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -83,6 +90,12 @@ def sources():
     return files
 
 
+def compile_all():
+    # Les programmes sont refaits sans leurs symboles (7 Mo → 1,5 Mo), le reste de build/ sert encore.
+    shutil.rmtree(ROOT / "build/kobo/bin", ignore_errors=True)
+    subprocess.run(["make", "-s", f"-j{os.cpu_count()}", "kobo", "STRIP=-s"], check=True, cwd=ROOT)
+
+
 def build(notes):
     if not bullets(notes):
         sys.exit("il manque les notes : ce qui change, en mots simples")
@@ -90,9 +103,7 @@ def build(notes):
         sys.exit("des changements ne sont pas commités")
     if not public_key():
         sys.exit("pas de clé publique : tools/release key")
-    # Les programmes sont refaits sans leurs symboles (7 Mo → 1,5 Mo), le reste de build/ sert encore.
-    shutil.rmtree(ROOT / "build/kobo/bin", ignore_errors=True)
-    subprocess.run(["make", "-s", f"-j{os.cpu_count()}", "kobo", "STRIP=-s"], check=True, cwd=ROOT)
+    compile_all()
     name = version()
     contents = {path: source.read_bytes() for path, source in sorted(sources().items())}
     contents["version"] = f"{name}\n".encode()
@@ -125,6 +136,98 @@ def sign():
     print("signée : server/releases/public/release")
 
 
+def kobo_root(path):
+    """Ce que le rcS de Kobo déballe dans / au démarrage : de quoi changer rcS une fois (installer/reader)."""
+    reader = ROOT / "installer/reader"
+    with tarfile.open(path, "w:gz") as tar:
+        for name, source, mode in (
+            ("usr/local/inkcat/install.sh", reader / "install.sh", 0o755),
+            ("usr/local/inkcat/patch-rcs.sh", ROOT / "tools/boot/patch-rcs.sh", 0o755),
+            ("etc/udev/rules.d/99-inkcat.rules", reader / "99-inkcat.rules", 0o644),
+        ):
+            entry = tarfile.TarInfo(f"./{name}")  # à root, sans date
+            entry.mode, entry.size = mode, source.stat().st_size
+            with source.open("rb") as file:
+                tar.addfile(entry, file)
+
+
+def package(notes):
+    """Une version entière, comme une mise à jour (version/), et ce que seul le PC installe (base/, KoboRoot.tgz)."""
+    if not bullets(notes):
+        sys.exit("il manque les notes : ce qui change, en mots simples")
+    private = os.environ.get("UPDATE_PRIVATE_KEY", "")
+    if not private:
+        sys.exit("UPDATE_PRIVATE_KEY manque")
+    dirty = run("git", "status", "--porcelain")
+    compile_all()
+    name = ("dev-" if dirty else "") + version()
+    folder = ROOT / "build/package"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    kobo_root(folder / "KoboRoot.tgz")
+    out = folder / f"inkcat-{name}.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as package:
+        package.writestr("info.json", json.dumps({"version": name, "notes": bullets(notes)}, ensure_ascii=False))
+        package.write(folder / "KoboRoot.tgz", "KoboRoot.tgz")
+        package.write(ROOT / "tools/boot/boot.sh", "base/boot.sh")
+        package.write(ROOT / "tools/boot/wifi.sh", "base/recovery/wifi.sh")
+        package.write(ROOT / "build/kobo/bin/bootmenu", "base/recovery/bootmenu")
+        package.writestr("version/version", f"{name}\n")
+        for path, source in sorted(sources().items()):
+            package.write(source, f"version/{path}")
+    (folder / "KoboRoot.tgz").unlink()
+    signature = run("openssl", "dgst", "-sha256", "-sign", "/dev/stdin", str(out), input=private.encode())
+    Path(f"{out}.sig").write_bytes(base64.b64encode(signature) + b"\n")
+    print(f"{out.relative_to(ROOT)} : {out.stat().st_size / 1e6:.1f} Mo")
+
+
+def go(system, arch, out):
+    flags = ["-s", "-w"]
+    if system == "windows":
+        flags += ["-H=windowsgui"]  # sans fenêtre noire à côté de la page
+    for name, variable in (("publicKey", "INSTALLER_KEY"), ("releasesURL", "INSTALLER_RELEASES")):
+        if os.environ.get(variable):
+            flags += ["-X", f"main.{name}={os.environ[variable]}"]
+    env = {**os.environ, "GOOS": system, "GOARCH": arch, "CGO_ENABLED": "0"}
+    subprocess.run(["go", "build", "-trimpath", "-ldflags", " ".join(flags), "-o", str(out), "."], check=True, cwd=ROOT / "installer", env=env)
+
+
+def universal(programs, out):
+    """Un seul programme pour les Mac Intel et Apple : l'en-tête « fat » de macOS, puis les deux, alignés sur 16 Ko."""
+    kinds = {"amd64": (0x01000007, 3), "arm64": (0x0100000C, 0)}
+    header, body, offset = struct.pack(">II", 0xCAFEBABE, len(programs)), b"", 1 << 14
+    for arch, program in programs.items():
+        data = program.read_bytes()
+        header += struct.pack(">IIIII", *kinds[arch], offset, len(data), 14)
+        body += data + bytes(-len(data) % (1 << 14))
+        offset = (1 << 14) + len(body)
+    out.write_bytes(header.ljust(1 << 14, b"\0") + body)
+
+
+def installer():
+    folder = ROOT / "build/installer"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    go("windows", "amd64", folder / "inkcat-installer-windows.exe")
+    go("linux", "amd64", folder / "inkcat-installer-linux")
+    with tempfile.TemporaryDirectory() as temporary:
+        programs = {arch: Path(temporary, arch) for arch in ("amd64", "arm64")}
+        for arch, program in programs.items():
+            go("darwin", arch, program)
+        both = Path(temporary, "both")
+        universal(programs, both)
+        # Un .app dans un zip : seul, un programme téléchargé n'est pas exécutable sur un Mac.
+        with zipfile.ZipFile(folder / "inkcat-installer-mac.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data, mode in (("Info.plist", (ROOT / "installer/Info.plist").read_bytes(), 0o644),
+                                     ("MacOS/inkcat-installer", both.read_bytes(), 0o755)):
+                entry = zipfile.ZipInfo(f"Inkcat Installer.app/Contents/{name}")
+                entry.create_system, entry.external_attr = 3, (0o100000 | mode) << 16
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(entry, data)
+    for path in sorted(folder.iterdir()):
+        print(f"{path.relative_to(ROOT)} : {path.stat().st_size / 1e6:.1f} Mo")
+
+
 def publish(notes):
     run("git", "fetch", "-q", "origin", "main")
     if run("git", "rev-parse", "HEAD") != run("git", "rev-parse", "origin/main"):
@@ -148,6 +251,10 @@ if command == "key":
     key()
 elif command == "build":
     build(sys.argv[2] if len(sys.argv) > 2 else "")
+elif command == "package":
+    package(sys.argv[2] if len(sys.argv) > 2 else "")
+elif command == "installer":
+    installer()
 elif command == "sign":
     sign()
 elif command == "publish":

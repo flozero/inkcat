@@ -1,10 +1,10 @@
 // L'accueil : en haut, la barre d'état (lib/status_bar.h, avec l'heure à gauche comme partout),
 // la météo (widget.h : la toucher pour la ville, l'unité, l'app Météo), puis les apps, comme sur un
 // téléphone : une rangée d'icônes, le nom dessous, sans cadre : Reading (les lecteurs), Drawing (bin/notes), Files,
-// Games, Settings. Dessous : la dernière lecture et les nouveaux chapitres (resume.h).
+// Games, Timer, Settings. Dessous : la dernière lecture et les nouveaux chapitres (resume.h).
 // La météo n'a pas de tuile : son app s'ouvre par « Open Weather », dans la fenêtre de la météo.
 // Settings : le wifi (allumé ou coupé), le réseau et l'adresse IP de la liseuse ; la mémoire (prise, libre, et
-// la part de Books, Mangas, Audiobooks) ; l'adresse du serveur ; la sauvegarde (backup_panel.h), qui se fait aussi
+// la part de Books, Mangas, Audiobooks) ; l'adresse du serveur ; les apps à montrer ou non (apps_screen.h) ; la sauvegarde (backup_panel.h), qui se fait aussi
 // seule, en fond ; la version de kobo-os et ses mises à jour (version.h).
 // La maison de la barre d'état ramène ici d'où qu'on soit (une app la quitte avec UI_EXIT_HOME).
 //
@@ -22,6 +22,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "apps_screen.h"
 #include "backup.h"
 #include "backup_files.h"
 #include "backup_panel.h"
@@ -31,6 +32,7 @@
 #include "paths.h"
 #include "resume.h"
 #include "server.h"
+#include "settings.h"
 #include "status_bar.h"
 #include "status.h"
 #include "stats_panel.h"
@@ -47,47 +49,67 @@ struct tile {
     const char *label;
     const char *program; // dans bin/ (NULL : un écran de l'accueil)
     void (*icon)(struct ui_rect r, uint32_t ink, uint32_t paper);
+    void (*screen)(void); // sans programme : l'écran à ouvrir
 };
+static void reading_screen(void), settings_screen(void);
 static const struct tile home_tiles[] = {
-    {"Reading", NULL, icon_reading},
-    {"Drawing", "notes", icon_notes},
-    {"Files", "files", icon_files},
-    {"Games", "games", icon_games},
-    {"Settings", NULL, icon_settings},
+    {"Reading", NULL, icon_reading, reading_screen},
+    {"Drawing", "notes", icon_notes, NULL},
+    {"Files", "files", icon_files, NULL},
+    {"Games", "games", icon_games, NULL},
+    {"Timer", "timer", icon_timer, NULL},
+    {"Settings", NULL, icon_settings, settings_screen},
 };
-#define HOME_TILES 5
-#define READING_TILE 0
-#define SETTINGS_TILE 4
+#define HOME_TILES 6
 // L'app Météo : pas sur la grille, lancée par « Open Weather » (widget.h).
-static const struct tile weather_app = {"Weather", "meteo", icon_weather};
+static const struct tile weather_app = {"Weather", "meteo", icon_weather, NULL};
 // Les apps de lecture, dans l'écran Reading.
 static const struct tile reading_tiles[] = {
-    {"Manga", "mangas", icon_mangas},
-    {"Books", "livres", icon_books},
-    {"Audio", "audiobooks", icon_audiobooks},
-    {"Words", "words", icon_words},
+    {"Manga", "mangas", icon_mangas, NULL},
+    {"Books", "livres", icon_books, NULL},
+    {"Audio", "audiobooks", icon_audiobooks, NULL},
+    {"Words", "words", icon_words, NULL},
 };
 #define READING_TILES 4
 
+// Celles à montrer : pas les apps éteintes dans Settings → Apps, ni Reading si toutes ses apps le sont.
+static struct tile home_shown[HOME_TILES], reading_shown[READING_TILES];
+static int home_count, reading_count, weather_on;
+
+static void load_tiles(void) {
+    home_count = reading_count = 0;
+    for (int i = 0; i < READING_TILES; i++) {
+        if (!app_hidden(reading_tiles[i].program)) reading_shown[reading_count++] = reading_tiles[i];
+    }
+    for (int i = 0; i < HOME_TILES; i++) {
+        const struct tile *t = &home_tiles[i];
+        if (t->program ? app_hidden(t->program) : t->screen == reading_screen && !reading_count) continue;
+        home_shown[home_count++] = *t;
+    }
+    weather_on = !app_hidden(weather_app.program);
+}
+
 // La grille, sur toute la largeur entre les marges : une case = l'icône, puis son nom. L'accueil : une seule rangée.
 #define READING_COLUMNS 4
-#define CELL_HEIGHT 320
-#define ICON_AREA 224 // la place de l'icône, en haut de la case
-#define HOME_TOP (UI_STATUS_HEIGHT + UI_GAP + WIDGET_HEIGHT + 3 * UI_GAP) // sous la météo et son trait
-#define RESUME_TOP (HOME_TOP + CELL_HEIGHT + UI_GAP) // sous les icônes (resume.h)
+// L'icône, dans un carré en haut de la case : plus petite sur l'accueil, pour six apps de front.
+#define HOME_ICON 176
+#define READING_ICON 224
+#define CELL_HEIGHT(icon) ((icon) + 96)
+#define HOME_TOP (UI_STATUS_HEIGHT + UI_GAP + (weather_on ? WIDGET_HEIGHT + 2 * UI_GAP : 0) + UI_GAP) // sous la météo et son trait
+#define RESUME_TOP (HOME_TOP + CELL_HEIGHT(HOME_ICON) + UI_GAP) // sous les icônes (resume.h)
 #define READING_TOP (UI_BAR_HEIGHT + 2 * UI_GAP)
 
-static struct ui_rect cell_rect(int top, int columns, int i) {
-    int width = (screen.width - 2 * UI_MARGIN) / columns;
-    return (struct ui_rect){UI_MARGIN + (i % columns) * width, top + (i / columns) * CELL_HEIGHT, width, CELL_HEIGHT};
+static struct ui_rect cell_rect(int top, int columns, int icon, int i) {
+    int width = (screen.width - 2 * UI_MARGIN) / columns, height = CELL_HEIGHT(icon);
+    return (struct ui_rect){UI_MARGIN + (i % columns) * width, top + (i / columns) * height, width, height};
 }
 
 static struct ui_rect home_tile_rect(int i) {
-    return cell_rect(HOME_TOP, HOME_TILES, i);
+    return cell_rect(HOME_TOP, home_count, HOME_ICON, i);
 }
 
 static struct ui_rect reading_tile_rect(int i) {
-    return cell_rect(READING_TOP, READING_COLUMNS, i);
+    return cell_rect(READING_TOP, READING_COLUMNS, READING_ICON, i);
 }
 
 static int installed(const struct tile *t) {
@@ -103,7 +125,8 @@ static int installed(const struct tile *t) {
 // Une case : l'icône (sur un fond noir arrondi quand le doigt est dessus), le nom centré dessous.
 static void draw_tile(const struct tile *t, struct ui_rect r, int pressed) {
     ui_fill(r, WHITE);
-    struct ui_rect icon = {r.x + (r.w - ICON_AREA) / 2, r.y, ICON_AREA, ICON_AREA};
+    int size = r.h - CELL_HEIGHT(0);
+    struct ui_rect icon = {r.x + (r.w - size) / 2, r.y, size, size};
     uint32_t ink = pressed ? WHITE : BLACK;
     if (pressed) ui_fill_round(icon, UI_RADIUS, BLACK);
     t->icon(icon, ink, pressed ? BLACK : WHITE);
@@ -120,13 +143,16 @@ static void draw_tile(const struct tile *t, struct ui_rect r, int pressed) {
 }
 
 static void draw_home(void) {
+    load_tiles();
     ui_clear();
     ui_status_bar(1);
-    widget_load(); // une app a pu changer les données (Météo) ou l'unité
-    widget_draw();
-    struct ui_rect w = widget_rect();
-    ui_fill((struct ui_rect){w.x, w.y + w.h + UI_GAP, w.w, UI_HAIRLINE}, BLACK);
-    for (int i = 0; i < HOME_TILES; i++) draw_tile(&home_tiles[i], home_tile_rect(i), 0);
+    if (weather_on) {
+        widget_load(); // une app a pu changer les données (Météo) ou l'unité
+        widget_draw();
+        struct ui_rect w = widget_rect();
+        ui_fill((struct ui_rect){w.x, w.y + w.h + UI_GAP, w.w, UI_HAIRLINE}, BLACK);
+    }
+    for (int i = 0; i < home_count; i++) draw_tile(&home_shown[i], home_tile_rect(i), 0);
     resume_load(); // pareil : ce qu'on vient de lire
     resume_draw(RESUME_TOP);
     update_row_draw();
@@ -135,8 +161,8 @@ static void draw_home(void) {
 static void draw_reading(void) {
     ui_clear();
     ui_title_bar("Reading", NULL);
-    for (int i = 0; i < READING_TILES; i++) draw_tile(&reading_tiles[i], reading_tile_rect(i), 0);
-    stats_panel_draw(READING_TOP + CELL_HEIGHT + UI_GAP);
+    for (int i = 0; i < reading_count; i++) draw_tile(&reading_shown[i], reading_tile_rect(i), 0);
+    stats_panel_draw(READING_TOP + CELL_HEIGHT(READING_ICON) + UI_GAP);
 }
 
 // ---------------------------------------------------------------------------
@@ -208,15 +234,15 @@ static void reading_screen(void) {
         int type = ui_wait(&e, -1);
         if (type == UI_HOME || (type == UI_BUTTON && e.down && e.button == BUTTON_BACK)) return;
         if (type == UI_DOWN) {
-            held = tile_down(reading_tiles, READING_TILES, reading_tile_rect, e.x, e.y);
+            held = tile_down(reading_shown, reading_count, reading_tile_rect, e.x, e.y);
             continue;
         }
         if (type != UI_TAP && type != UI_UP && type != UI_SWIPE) continue;
         int i = held;
         held = -1;
         if (i < 0 && type == UI_TAP && ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
-        if (tile_up(reading_tiles, reading_tile_rect, i, &e)) {
-            if (launch(&reading_tiles[i])) return; // la maison : tout droit à l'accueil
+        if (tile_up(reading_shown, reading_tile_rect, i, &e)) {
+            if (launch(&reading_shown[i])) return; // la maison : tout droit à l'accueil
             draw_reading();
             ui_show_open(); // le retour d'une app : avec un flash
         }
@@ -224,11 +250,11 @@ static void reading_screen(void) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings : le wifi, le réseau, l'adresse IP, le serveur, la sauvegarde, la version
+// Settings : le wifi, le réseau, l'adresse IP, le serveur, les apps, la sauvegarde, la version
 // ---------------------------------------------------------------------------
 
 #define SETTINGS_TOP (UI_BAR_HEIGHT + UI_GAP)
-enum { ROW_WIFI, ROW_NETWORK, ROW_ADDRESS, ROW_SERVER, ROW_BACKUP, ROW_VERSION, SETTINGS_ROWS };
+enum { ROW_WIFI, ROW_NETWORK, ROW_ADDRESS, ROW_SERVER, ROW_APPS, ROW_BACKUP, ROW_VERSION, SETTINGS_ROWS };
 
 static struct ui_rect settings_row(int i) {
     return (struct ui_rect){UI_MARGIN, SETTINGS_TOP + i * UI_ROW_SMALL, screen.width - 2 * UI_MARGIN, UI_ROW_SMALL};
@@ -246,7 +272,7 @@ static void server_text(char *out, size_t size) {
 static void draw_setting(int i) {
     struct ui_rect r = settings_row(i);
     ui_fill(r, WHITE);
-    static const char *names[SETTINGS_ROWS] = {"Wi-Fi", "Network", "IP address", "Server", "Backup", "Version"};
+    static const char *names[SETTINGS_ROWS] = {"Wi-Fi", "Network", "IP address", "Server", "Apps", "Backup", "Version"};
     int middle = r.y + (r.h - UI_TEXT) / 2;
     ui_text(r.x, middle, names[i], UI_TEXT, 0, BLACK);
     char value[400] = "";
@@ -255,6 +281,7 @@ static void draw_setting(int i) {
     if (i == ROW_NETWORK && on && wifi_current(value, sizeof value) != 1) value[0] = 0;
     if (i == ROW_ADDRESS && on) wifi_address(value, sizeof value);
     if (i == ROW_SERVER) server_text(value, sizeof value);
+    if (i == ROW_APPS) apps_screen_text(value, sizeof value);
     if (i == ROW_BACKUP) backup_panel_last(value, sizeof value);
     if (i == ROW_VERSION) version_text(value, sizeof value);
     if (i != ROW_WIFI) {
@@ -361,6 +388,12 @@ static void settings_screen(void) {
         if (type != UI_TAP) continue;
         if (ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
         if (ui_inside(settings_row(ROW_SERVER), e.x, e.y)) edit_server();
+        if (ui_inside(settings_row(ROW_APPS), e.x, e.y)) {
+            if (apps_screen()) return; // la maison
+            draw_settings();
+            ui_show((struct ui_rect){0, 0, screen.width, screen.height});
+            continue;
+        }
         if (ui_inside(settings_row(ROW_BACKUP), e.x, e.y)) backup_panel(draw_settings);
         if (ui_inside(settings_row(ROW_VERSION), e.x, e.y)) {
             version_window(VERSION_SETTINGS);
@@ -399,7 +432,7 @@ int main(void) {
         update_row_tick(); // une nouvelle version de kobo-os : une ligne tout en bas
         struct ui_event e;
         int minute = status_ms_to_next_minute();
-        int wait = widget_tick(minute); // la météo : une mise à jour finie, ou des données qui vieillissent
+        int wait = weather_on ? widget_tick(minute) : minute; // la météo : une mise à jour finie, ou des données qui vieillissent
         if (wait < 0 || wait > 3000) wait = 3000; // la clé USB
         if (resume_tick()) ui_show(resume_rect()); // de nouveaux chapitres
         int type = ui_wait(&e, wait);
@@ -411,12 +444,12 @@ int main(void) {
             continue;
         }
         if (type == UI_DOWN) {
-            held_tile = tile_down(home_tiles, HOME_TILES, home_tile_rect, e.x, e.y);
+            held_tile = tile_down(home_shown, home_count, home_tile_rect, e.x, e.y);
             continue;
         }
         if (type != UI_TAP && type != UI_UP && type != UI_SWIPE) continue;
         if (type == UI_TAP && held_tile < 0 && update_row_tap(e.x, e.y)) continue;
-        if (type == UI_TAP && held_tile < 0 && ui_inside(widget_rect(), e.x, e.y)) {
+        if (type == UI_TAP && held_tile < 0 && weather_on && ui_inside(widget_rect(), e.x, e.y)) {
             if (widget_panel(draw_home)) {
                 launch(&weather_app);
                 draw_home();
@@ -435,10 +468,9 @@ int main(void) {
         // Le doigt se lève : on agit s'il est encore sur ce qu'il a touché.
         int tile = held_tile;
         held_tile = -1;
-        if (tile_up(home_tiles, home_tile_rect, tile, &e)) {
-            if (tile == READING_TILE) reading_screen();
-            else if (tile == SETTINGS_TILE) settings_screen();
-            else launch(&home_tiles[tile]);
+        if (tile_up(home_shown, home_tile_rect, tile, &e)) {
+            if (home_shown[tile].screen) home_shown[tile].screen();
+            else launch(&home_shown[tile]);
             draw_home();
             ui_show_open(); // de retour à l'accueil : toujours avec un flash
         }

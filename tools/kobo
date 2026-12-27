@@ -12,6 +12,7 @@
 #                                                 ou l'app donnée (apps/mangas : bin/mangas)
 #   tools/kobo log [boot]                         ce que l'app a écrit (boot : le journal du démarrage)
 #   tools/kobo stop                               arrête l'app lancée par run : l'accueil revient
+#   tools/kobo allow-commands                     la première fois : le SSH de Kobo accepte des commandes (et ssh-copy-id)
 #   tools/kobo install-boot | uninstall-boot      la liseuse démarre sur kobo-os | sur Nickel (rcS d'origine)
 #   tools/kobo nickel | os                        redémarre sur Nickel (drapeau use-nickel) | sur kobo-os
 #   tools/kobo info                               la taille et le format de l'écran
@@ -45,6 +46,17 @@ control() {
 # Envoie des fichiers dans REMOTE : tar -C dossier fichiers... (sans scp ni sftp sur la liseuse).
 send() {
     tar -cf - "$@" | ssh "$HOST" "mkdir -p $REMOTE && tar -xf - -C $REMOTE"
+}
+
+# Le SSH d'une Kobo neuve ouvre toujours un terminal et oublie la commande demandée (ssh kobo ls). Ce terminal lit
+# quand même son entrée : on y change une ligne du script de Kobo, une fois (start.sh le refait si Kobo le remet).
+allow_commands() {
+    ssh "$HOST" sh << 'END'
+login=/etc/ssh/initial_ssh_setup.sh
+[ ! -f $login ] || grep -q SSH_ORIGINAL_COMMAND $login ||
+    sed -i 's,^exec /bin/sh$,[ -n "$SSH_ORIGINAL_COMMAND" ] \&\& exec /bin/sh -c "$SSH_ORIGINAL_COMMAND"\n&,' $login
+END
+    [ "$(ssh "$HOST" "echo ready")" = ready ] || { echo "ssh $HOST does not run commands: see the install guide" >&2; exit 1; }
 }
 
 # Une app de apps/ (ou rien) : toutes les apps, dans bin/. Un autre fichier : ./app.
@@ -128,9 +140,13 @@ stop)
         if kill -0 \$(cat /tmp/kobo-os-boot.pid 2>/dev/null) 2>/dev/null; then echo \"l'accueil revient\"
         else rm -f $REMOTE/app.pid; sync; reboot; echo 'la liseuse redémarre (environ 30 s)'; fi"
     ;;
+allow-commands)
+    allow_commands
+    ;;
 install-boot)
     # rcS d'origine gardé dans /etc/init.d/rcS.orig (une seule fois : celui d'avant kobo-os), puis changé par
     # tools/boot/patch-rcs.sh. Sans risque à relancer. Un nouveau firmware Kobo réécrit rcS : relancer install-boot.
+    allow_commands
     push
     rcs=$(mktemp)
     if ssh "$HOST" "grep -q KOBO_OS_BOOT /etc/init.d/rcS"; then
@@ -161,7 +177,7 @@ shell)
     ssh -t "$HOST" "$@"
     ;;
 *)
-    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

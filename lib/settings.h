@@ -14,3 +14,8 @@ cJSON *settings_read(void);
 void settings_set_bool(const char *key, int on);
 void settings_set_number(const char *key, int value);
 void settings_set_string(const char *key, const char *value);
+
+// Une app éteinte dans Settings → Apps (« hide_games »: true ; program : son nom dans bin/) : l'accueil ne la montre plus.
+// Ses données restent.
+int app_hidden(const char *program);
+void app_hide(const char *program, int hidden);

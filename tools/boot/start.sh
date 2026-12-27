@@ -22,6 +22,7 @@ HOME_UP=/tmp/kobo-os-home-up # créé par l'accueil, une fois à l'écran (apps/
 WIFI_OFF=/tmp/kobo-os-wifi-off # le wifi coupé à la main (lib/wifi.h) ; un redémarrage le rallume
 USB_REQUEST=/tmp/kobo-os-usb-request # « Data » choisi dans la barre d'état (lib/usb.h) : usb_data
 USB_KEY_DIR=/mnt/usb # une clé USB branchée sur la liseuse (key_watch)
+USB_LEAVE=/tmp/kobo-os-usb-leave # « Disconnect » touché pendant le mode données (bin/usbscreen)
 ONBOARD=/dev/mmcblk0p12 # la mémoire de la liseuse, /mnt/onboard
 GADGET=/sys/kernel/config/usb_gadget/g1
 INTERFACE=${INTERFACE:-wlan0}
@@ -125,13 +126,15 @@ key_watch() {
     done
 }
 
-# Une version tout juste installée est à l'essai (update/trial, voir boot.sh) : gardée quand l'accueil s'est
+# Une version tout juste installée est à l'essai (update/trial, first-boot, voir boot.sh) : gardée quand l'accueil s'est
 # affiché et que le même tient encore une minute après.
 trial_watch() {
-    while [ -e update/trial ]; do
+    while [ -e update/trial ] || [ -e first-boot ]; do
         pid=$(cat app.pid 2>/dev/null)
         sleep 60
         [ -e $HOME_UP ] && [ "$(cat app.pid 2>/dev/null)" = "$pid" ] && kill -0 "$pid" 2>/dev/null || continue
+        rm -f first-boot
+        [ -e update/trial ] || continue
         rm -f update/trial
         sync
         rm -rf update/previous && mv update/outgoing update/previous # coupé ici : boot.sh finit
@@ -161,13 +164,39 @@ watches_stop() {
 }
 
 # Le mode données, comme Nickel (/usr/local/Kobo/udev/usb, mtk_usb) : /mnt/onboard démonté et donné au PC
-# (un gadget mass_storage), jusqu'à ce que le PC l'éjecte ou que le câble parte ; puis vérifiée (dosfsck),
-# remontée. L'écran reste celui de bootscreen pendant ce temps.
+# (un gadget mass_storage), jusqu'à ce que le PC l'éjecte, que le câble parte ou que « Disconnect » soit touché ;
+# puis vérifiée (dosfsck), remontée. L'écran : bin/usbscreen, copié dans /tmp (un programme lancé depuis
+# /mnt/onboard l'empêcherait d'être vraiment démonté) ; sans lui, celui de bootscreen, sans bouton.
+usb_screen() {
+    rm -rf /tmp/usbscreen $USB_LEAVE
+    mkdir -p /tmp/usbscreen/bin /tmp/usbscreen/fonts
+    if cp bin/usbscreen /tmp/usbscreen/bin/ && cp fonts/NotoSans-Regular.ttf fonts/NotoSans-Bold.ttf /tmp/usbscreen/fonts/; then
+        (cd / && exec /tmp/usbscreen/bin/usbscreen $USB_LEAVE > /tmp/usbscreen/log 2>&1) &
+        USB_SCREEN=$!
+    else
+        USB_SCREEN=
+        screen "Connected to a computer" "The eReader is a USB drive on the computer." "Eject it there, or unplug the cable, to come back."
+    fi
+}
+
+# Attend que le PC n'écrive plus : 3 s sans que les compteurs d'écriture du noyau bougent (onboard est la seule
+# mémoire où l'on écrit ici).
+usb_quiet() {
+    quiet=0
+    before=
+    while usb_pc && [ $quiet -lt 3 ]; do
+        now=$(grep -E '^nr_(dirtied|written) ' /proc/vmstat)
+        if [ "$now" = "$before" ]; then quiet=$((quiet + 1)); else quiet=0; fi
+        before=$now
+        sleep 1
+    done
+}
+
 usb_data() {
     rm -f $USB_REQUEST
     usb_pc || { log "usb : pas de PC branché, rien à faire"; return; }
     log "usb : la mémoire va au PC"
-    screen "Connected to a computer" "The eReader is a USB drive on the computer." "Eject it there, or unplug the cable, to come back."
+    usb_screen
     watches_stop
     cd /
     exec >> /tmp/kobo-os-usb.log 2>&1
@@ -185,14 +214,18 @@ usb_data() {
     echo 11211000.usb > $GADGET/UDC
     log "usb : données"
     # Le PC la prend (le port passe à « configured », 30 s au plus), puis la rend : éjectée (lun.0/file se vide,
-    # Windows, macOS), le port éteint (« addressed » : udisksctl power-off sous Linux), ou le câble parti.
+    # Windows, macOS), le port éteint (« addressed » : udisksctl power-off sous Linux), le câble parti, ou « Disconnect ».
     i=0
-    while usb_pc && [ "$(usb_port)" != configured ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
-    while usb_pc && [ "$(usb_port)" = configured ] && [ -n "$(cat $GADGET/functions/mass_storage.0/lun.0/file 2>/dev/null)" ]; do
+    while usb_pc && [ ! -e $USB_LEAVE ] && [ "$(usb_port)" != configured ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+    while usb_pc && [ ! -e $USB_LEAVE ] && [ "$(usb_port)" = configured ] && [ -n "$(cat $GADGET/functions/mass_storage.0/lun.0/file 2>/dev/null)" ]; do
         sleep 1
     done
+    [ -e $USB_LEAVE ] && log "usb : « Disconnect »" && usb_quiet
     log "usb : rendue (port $(usb_port))"
     echo "" > $GADGET/UDC
+    [ -n "$USB_SCREEN" ] && kill $USB_SCREEN 2>/dev/null
+    rm -rf /tmp/usbscreen $USB_LEAVE
+    sync
     log "usb : fini, vérification de la partition"
     if ! { dosfsck -a -w $ONBOARD || dosfsck -a -w $ONBOARD || dosfsck -a -w $ONBOARD; }; then
         log "usb : partition abîmée, redémarrage"
@@ -262,10 +295,19 @@ hardware_drain &
 if [ -s /tmp/kobo-os-reset-reasons ]; then
     while read -r line; do log "ATTENTION, rcS aurait proposé la remise à zéro : $line"; done < /tmp/kobo-os-reset-reasons
 fi
+# L'app d'installation dépose toujours KoboRoot.tgz ; rcS déjà changé, il n'a pas servi.
+[ -e installing ] && rm -f /mnt/onboard/.kobo/KoboRoot.tgz installing
+# Le SSH de Kobo ouvre toujours un terminal et oublie la commande demandée (ssh kobo ls) : tools/kobo en a besoin.
+# Toujours après le choix du mot de passe, que ce script de Kobo demande la première fois.
+SSH_LOGIN=${SSH_LOGIN:-/etc/ssh/initial_ssh_setup.sh}
+if [ -e /mnt/onboard/.kobo/ssh-enabled ] && [ -f $SSH_LOGIN ] && ! grep -q SSH_ORIGINAL_COMMAND $SSH_LOGIN; then
+    sed -i 's,^exec /bin/sh$,[ -n "$SSH_ORIGINAL_COMMAND" ] \&\& exec /bin/sh -c "$SSH_ORIGINAL_COMMAND"\n&,' $SSH_LOGIN
+    log "ssh : les commandes sont permises"
+fi
 trial=0
 if [ -e boot-trial ]; then trial=1; rm -f boot-trial; sync; fi
 light_restore
-screen "kobo-os" "Starting..." &
+screen "Inkcat" "Starting..." &
 killall -q on-animator.sh # l'animation de Kobo, si rcS l'a lancée
 
 wifi_up
@@ -307,7 +349,10 @@ while :; do
     if [ -e $USB_REQUEST ]; then # « Data » : l'accueil s'est fermé pour ça
         usb_data
         fails=0
-        continue
+        # L'app d'installation est passée par là : Inkcat enlevé, ou l'interface de Kobo demandée ; une version à
+        # installer, elle, continue plus bas.
+        if [ ! -e boot.sh ] || [ -e use-nickel ]; then sync; reboot; sleep 60; fi
+        [ -e update/install-next ] || continue
     fi
     if [ -e $RESTART ]; then # relancé par tools/kobo run
         rm -f $RESTART
@@ -326,6 +371,7 @@ while :; do
     fails=$((fails + 1))
     log "bin/home s'est arrêté (code $status), $fails fois de suite"
     # Une version à l'essai qui plante : boot.sh remet celle d'avant.
+    [ $fails -ge 3 ] && [ -e first-boot ] && exit 1 # boot.sh : l'interface de Kobo
     [ $fails -ge 3 ] && [ -e update/trial ] && [ -e update/outgoing/start.sh ] && exit 1
     if [ $fails -ge 3 ]; then
         screen "Home keeps crashing" "Retrying in 30 s" "ssh root@$(address)" "Log: .adds/kobo-os/boot.log"

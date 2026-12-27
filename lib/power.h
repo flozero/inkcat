@@ -16,13 +16,17 @@ void power_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
 // pas de veille automatique pendant qu'on travaille sur la liseuse à distance.
 int power_ssh_active(void);
 
+// 1 si un processus de ce nom tourne (/proc/<pid>/comm).
+int power_running(const char *name);
+
 // Avant la veille : l'éclairage coupé (sa valeur gardée), le wifi coupé (s'il était là), le processeur au plus bas.
 void power_sleep_begin(void);
 
 // Ce qui a réveillé power_wait.
 enum { POWER_BUTTON, POWER_MINUTE, POWER_FAILED };
 
-// Endort la liseuse jusqu'à un appui sur un bouton ou jusqu'à la minute suivante. Rend POWER_BUTTON,
+// Endort la liseuse jusqu'à un appui sur un bouton ou jusqu'à la minute suivante (ou la fin de la minuterie,
+// lib/countdown.h, si elle vient avant). Rend POWER_BUTTON,
 // POWER_MINUTE (l'heure est à redessiner, puis rappeler power_wait), ou POWER_FAILED (le noyau refuse
 // depuis plusieurs minutes : rester éveillé). L'écran doit avoir fini de s'afficher avant (display_wait).
 int power_wait(void);
