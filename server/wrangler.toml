@@ -1,0 +1,30 @@
+name = "kobo-mangas"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# La correspondance entre les séries/chapitres des sources et les identifiants entiers.
+# database_id : celui que donne « wrangler d1 create kobo-mangas » (voir README).
+[[d1_databases]]
+binding = "DB"
+database_name = "kobo-mangas"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Le cloud (src/cloud.js) : les chapitres qu'on y garde, partagés entre les Kobo.
+[[r2_buckets]]
+binding = "CLOUD"
+bucket_name = "kobo-mangas"
+
+# Le cron (src/cron.js) : la santé des sources toutes les 6 h, les nouveaux chapitres deux fois par heure,
+# le cloud toutes les minutes.
+[triggers]
+crons = ["0 */6 * * *", "15,45 * * * *", "* * * * *"]
+
+# Les mises à jour de kobo-os (GET /update/...) : un Worker à part, qui doit exister avant celui-ci (releases/).
+[[services]]
+binding = "RELEASES"
+service = "kobo-releases"
+
+# La voix des livres (POST /api/tts) : Workers AI.
+[ai]
+binding = "AI"

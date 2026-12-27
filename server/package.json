@@ -1,0 +1,18 @@
+{
+  "name": "kobo-manga-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "migrate:local": "wrangler d1 migrations apply kobo-mangas --local",
+    "migrate:remote": "wrangler d1 migrations apply kobo-mangas --remote",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "graphql": "^16.9.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

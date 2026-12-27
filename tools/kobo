@@ -1,0 +1,167 @@
+#!/bin/sh
+# Piloter la liseuse depuis le PC (par ssh), ou l'émulateur avec --emu.
+#
+#   tools/kobo [--emu] screenshot [ecran.png]     capture l'écran (par défaut build/ecran.png)
+#   tools/kobo [--emu] tap X Y                    un toucher, en pixels de l'écran
+#   tools/kobo [--emu] swipe X1 Y1 X2 Y2 [MS]     un glissé (300 ms par défaut)
+#   tools/kobo [--emu] press forward|back|power [MS]  un bouton (page ou marche), tenu MS ms (court par défaut)
+#   tools/kobo push [APP]                         compile toutes les apps pour la liseuse et copie tout (bin/ et tools/contents) : une version « dev »,
+#                                                 que les mises à jour ne remplacent pas toutes seules
+#   tools/kobo copy DOSSIER                       copie un dossier (un chapitre par exemple)
+#   tools/kobo run [APP] [args]                   push, arrête Nickel s'il tourne et lance l'accueil (bin/home),
+#                                                 ou l'app donnée (apps/mangas : bin/mangas)
+#   tools/kobo log [boot]                         ce que l'app a écrit (boot : le journal du démarrage)
+#   tools/kobo stop                               arrête l'app lancée par run : l'accueil revient
+#   tools/kobo install-boot | uninstall-boot      la liseuse démarre sur kobo-os | sur Nickel (rcS d'origine)
+#   tools/kobo nickel | os                        redémarre sur Nickel (drapeau use-nickel) | sur kobo-os
+#   tools/kobo info                               la taille et le format de l'écran
+#   tools/kobo shell [commande]                   un terminal sur la liseuse
+#
+#   tools/kobo --emu …                            la même chose pour l'émulateur, et d'autres commandes à lui (wait, stop,
+#                                                 battery…) : c'est son script emuctl (../kobo-emulator, ou $KOBO_EMU)
+#
+# Sur la liseuse, la capture montre ce que l'app a dessiné ; dans l'émulateur, ce que l'encre affiche (sauf --clean).
+# La liseuse : KOBO_HOST (par défaut « kobo », un nom de ~/.ssh/config) ; les fichiers vont dans KOBO_DIR.
+# KOBO_ENV : des variables pour l'app lancée par run (KOBO_ENV="WAVETEST=1").
+set -e
+DIR=$(cd "$(dirname "$0")/.." && pwd)
+HOST=${KOBO_HOST:-kobo}
+REMOTE=${KOBO_DIR:-/mnt/onboard/.adds/kobo-os}
+RCS_KNOWN=3c0aa1197add172bc73b3ebf88eb8fa2ec028c0a5ed81d668dda3d300dccb96a # le rcS de Kobo essayé avec patch-rcs.sh
+
+if [ "$1" = --emu ]; then
+    shift
+    case "$*" in screenshot | "screenshot --clean") set -- "$@" "$DIR/build/ecran.png" ;; esac
+    exec "${KOBO_EMU:-$DIR/../kobo-emulator}/emuctl" "$@"
+fi
+command=${1:-}
+[ $# -gt 0 ] && shift
+
+# Une commande de pilotage, par kobo-ctl sur la liseuse.
+control() {
+    ssh "$HOST" "$REMOTE/kobo-ctl $*"
+}
+
+# Envoie des fichiers dans REMOTE : tar -C dossier fichiers... (sans scp ni sftp sur la liseuse).
+send() {
+    tar -cf - "$@" | ssh "$HOST" "mkdir -p $REMOTE && tar -xf - -C $REMOTE"
+}
+
+# Une app de apps/ (ou rien) : toutes les apps, dans bin/. Un autre fichier : ./app.
+push() {
+    case "${1:-apps/}" in
+    apps/*)
+        programs="bin recovery"
+        make -s -C "$DIR" kobo
+        # Le secours, à part des versions (voir tools/boot/boot.sh) : le menu du démarrage et son wifi.
+        mkdir -p "$DIR/build/kobo/recovery"
+        cp "$DIR/build/kobo/bin/bootmenu" "$DIR/tools/boot/wifi.sh" "$DIR/build/kobo/recovery/" ;;
+    *) programs=app; make -s -C "$DIR" kobo APP="$1" ;;
+    esac
+    # Une version à nous : la mise à jour en cours ou en attente, et la version d'avant, sont oubliées
+    # (bad, celles à ne plus installer, reste). Voir tools/boot/boot.sh.
+    echo "dev-$(git -C "$DIR" describe --always --dirty)" > "$DIR/build/kobo/version"
+    ssh "$HOST" "killall -q update; cd $REMOTE/update 2>/dev/null &&
+        rm -rf install-next install-previous undo undone trial ready next previous outgoing failed trash release" || true
+    # tools/contents : les dossiers et les scripts d'une version, la même liste que tools/release.
+    # boot.sh à la fin, après start.sh, qu'il lance.
+    send -C "$DIR/build/kobo" $programs kobo-ctl version -C "$DIR" $(grep -v / "$DIR/tools/contents") \
+        -C "$DIR/tools/boot" $(sed -n 's,^tools/boot/,,p' "$DIR/tools/contents") boot.sh
+}
+
+case "$command" in
+screenshot)
+    [ "$1" = --clean ] && shift # la liseuse est toujours nette
+    out=${1:-$DIR/build/ecran.png}
+    mkdir -p "$(dirname "$out")"
+    ppm=$(mktemp --suffix=.ppm)
+    ssh "$HOST" "$REMOTE/kobo-ctl screenshot" > "$ppm"
+    magick "$ppm" "$out"
+    rm -f "$ppm"
+    echo "$out"
+    ;;
+tap | press | swipe)
+    control "$command" "$@"
+    ;;
+push)
+    push "$@"
+    ;;
+copy)
+    send -C "$(dirname "$1")" "$(basename "$1")"
+    ;;
+run)
+    app=${1:-apps/home}
+    [ $# -gt 0 ] && shift
+    push "$app"
+    case "$app" in
+    apps/*) program=bin/$(basename "${app%/}" .c) ;;
+    *) program=./app ;;
+    esac
+    # La boucle de start.sh (démarrage sur kobo-os) relance l'accueil quand il s'arrête : pour l'accueil seul,
+    # on l'arrête et elle relance le nouveau. Pour une autre app, /tmp/kobo-os-manual la met en pause
+    # jusqu'à tools/kobo stop. L'app d'avant s'arrête, avec celles qu'elle a lancées (son groupe : setsid).
+    # Nickel et ses aides lâchent l'écran et le toucher, comme le fait KOReader ;
+    # le wifi (wpa_supplicant, dhcpcd) reste, pour garder ssh. setsid : l'app survit à la fin de ssh.
+    loop=0
+    [ "$program" = bin/home ] && [ -z "$KOBO_ENV" ] && [ $# = 0 ] && loop=1
+    ssh "$HOST" "cd $REMOTE && booted=0; kill -0 \$(cat /tmp/kobo-os-boot.pid 2>/dev/null) 2>/dev/null && booted=1
+        [ \$booted = 1 ] && [ $loop = 0 ] && touch /tmp/kobo-os-manual
+        [ \$booted = 1 ] && [ $loop = 1 ] && rm -f /tmp/kobo-os-manual && touch /tmp/kobo-os-restart
+        pid=\$(cat app.pid 2>/dev/null); [ -n \"\$pid\" ] && kill -- -\$pid 2>/dev/null
+        if pidof nickel > /dev/null; then
+            killall -q -TERM nickel hindenburg sickel fickel strickel fontickel adobehost foxitpdf iink fmon on-animator.sh
+            i=0; while pidof nickel > /dev/null && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i + 1)); done
+            rm -f /tmp/nickel-hardware-status
+        fi
+        if [ \$booted = 0 ] || [ $loop = 0 ]; then
+            sleep 0.5; setsid env $KOBO_ENV $program $* > app.log 2>&1 < /dev/null & echo \$! > app.pid
+        fi
+        sleep 1.5; cat app.log"
+    ;;
+log)
+    ssh "$HOST" "cat $REMOTE/${1:-app}.log"
+    ;;
+stop)
+    # Démarré sur kobo-os : la boucle de start.sh relance l'accueil. Sinon (Nickel arrêté par run) : redémarrage.
+    ssh "$HOST" "pid=\$(cat $REMOTE/app.pid 2>/dev/null); [ -n \"\$pid\" ] && kill -- -\$pid 2>/dev/null
+        rm -f /tmp/kobo-os-manual
+        if kill -0 \$(cat /tmp/kobo-os-boot.pid 2>/dev/null) 2>/dev/null; then echo \"l'accueil revient\"
+        else rm -f $REMOTE/app.pid; sync; reboot; echo 'la liseuse redémarre (environ 30 s)'; fi"
+    ;;
+install-boot)
+    # rcS d'origine gardé dans /etc/init.d/rcS.orig (une seule fois : celui d'avant kobo-os), puis changé par
+    # tools/boot/patch-rcs.sh. Sans risque à relancer. Un nouveau firmware Kobo réécrit rcS : relancer install-boot.
+    push
+    rcs=$(mktemp)
+    if ssh "$HOST" "grep -q KOBO_OS_BOOT /etc/init.d/rcS"; then
+        ssh "$HOST" "cat /etc/init.d/rcS.orig" > "$rcs"
+    else
+        ssh "$HOST" "cp -p /etc/init.d/rcS /etc/init.d/rcS.orig && cat /etc/init.d/rcS.orig" > "$rcs"
+        [ "$(sha256sum < "$rcs")" = "$RCS_KNOWN  -" ] || echo "rcS inconnu (autre firmware ?) : à regarder avant de redémarrer" >&2
+    fi
+    sh "$DIR/tools/boot/patch-rcs.sh" < "$rcs" | ssh "$HOST" "cat > /etc/init.d/rcS.new && sh -n /etc/init.d/rcS.new &&
+        chmod 755 /etc/init.d/rcS.new && mv /etc/init.d/rcS.new /etc/init.d/rcS && sync && echo 'rcS installé'"
+    rm -f "$rcs"
+    ;;
+uninstall-boot)
+    ssh "$HOST" "[ -s /etc/init.d/rcS.orig ] && cp -p /etc/init.d/rcS.orig /etc/init.d/rcS && sync && echo 'rcS d origine remis'"
+    ;;
+nickel)
+    ssh "$HOST" "touch $REMOTE/use-nickel; sync; reboot"
+    echo "la liseuse redémarre sur Nickel (environ 30 s)"
+    ;;
+os)
+    ssh "$HOST" "rm -f $REMOTE/use-nickel; sync; reboot"
+    echo "la liseuse redémarre sur kobo-os (environ 30 s)"
+    ;;
+info)
+    control info
+    ;;
+shell)
+    ssh -t "$HOST" "$@"
+    ;;
+*)
+    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

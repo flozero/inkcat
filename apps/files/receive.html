@@ -1,0 +1,218 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eReader</title>
+<style>
+* { box-sizing: border-box }
+body { font: 17px system-ui, sans-serif; color: #111; max-width: 640px; margin: auto; padding: 16px }
+h1 { font-size: 22px; margin: 4px 0 12px }
+button, select, input { font: inherit; color: inherit }
+button { background: #fff; border: 1.5px solid #111; border-radius: 10px; padding: 8px 14px }
+button.main { background: #111; color: #fff }
+button.danger { border-color: #b00; color: #b00 }
+.bar { display: flex; gap: 8px; margin: 12px 0 }
+.bar button { flex: 1 }
+.path { font-size: 15px; color: #555; overflow-x: auto; white-space: nowrap }
+.path a { color: #111; text-decoration: none; font-weight: 600 }
+.hint { color: #555; font-size: 14px; line-height: 1.4; margin: 0 0 8px }
+ul { list-style: none; padding: 0; margin: 0 }
+li { border-bottom: 1px solid #ddd }
+.row { display: flex; align-items: center; gap: 10px; padding: 12px 0 }
+.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.row .size { color: #777; font-size: 14px; white-space: nowrap }
+.row .more { border: none; padding: 4px 10px; font-size: 20px; line-height: 1 }
+.icon { width: 22px; text-align: center }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 12px 32px }
+.actions select { flex: 1; min-width: 0; padding: 8px; border-radius: 10px; border: 1.5px solid #111; background: #fff }
+.empty { color: #777; padding: 24px 0; text-align: center }
+#code { text-align: center; margin-top: 60px }
+#code input { font-size: 32px; width: 160px; text-align: center; letter-spacing: 8px; padding: 8px; border: 2px solid #111; border-radius: 12px }
+#uploads li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 15px }
+#uploads .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#uploads .s { white-space: nowrap; color: #555 }
+.error { color: #b00 }
+.error:empty, ul:empty, .path:empty { display: none }
+input[type=file] { display: none }
+</style>
+</head>
+<body>
+<p id="loading" class="hint" style="text-align:center;margin-top:80px">Connecting to the eReader…</p>
+<div id="code" hidden>
+  <h1>eReader</h1>
+  <p class="hint">Type the code shown on the eReader.</p>
+  <input id="digits" inputmode="numeric" maxlength="4" autocomplete="off">
+  <p class="error" id="code-error"></p>
+</div>
+<div id="app" hidden>
+  <h1>eReader</h1>
+  <div class="path" id="path"></div>
+  <div class="bar">
+    <button class="main" id="send">Send files</button>
+    <button id="folder">New folder</button>
+  </div>
+  <input type="file" id="pick" multiple>
+  <p class="hint" id="hint">Files sent here are sorted: books go to Books, MP3 and ZIPs of MP3 to Audiobooks, CBZ to Mangas.</p>
+  <p class="error" id="error"></p>
+  <ul id="uploads"></ul>
+  <ul id="list"></ul>
+</div>
+<script>
+let code = (location.hash.slice(1) || sessionStorage.code || '').replace(/\D/g, '');
+let here = '';      // le dossier ouvert, relatif à la racine (« Books/Sub »)
+let open = null;    // le nom dont les actions sont ouvertes
+const $ = id => document.getElementById(id);
+const q = (o) => Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+const join = (dir, name) => dir ? dir + '/' + name : name;
+
+async function api(method, path, params) {
+  const r = await fetch('/api/' + path + (params ? '?' + q(params) : ''), { method, headers: { 'X-Code': code } });
+  const text = await r.text();
+  if (r.status == 403) { askCode(text); throw new Error(text) }
+  if (!r.ok) throw new Error(text);
+  return text ? JSON.parse(text) : null;
+}
+
+function askCode(message) {
+  sessionStorage.removeItem('code');
+  $('loading').hidden = true;
+  $('app').hidden = true; $('code').hidden = false;
+  $('code-error').textContent = code ? message : '';
+  $('digits').value = ''; $('digits').focus();
+}
+$('digits').oninput = () => {
+  if ($('digits').value.length == 4) { code = $('digits').value; start() }
+};
+
+async function start() {
+  history.replaceState(null, '', '/');
+  try { await load('') } catch (e) {
+    // Pas un mauvais code (askCode s'en charge) : la liseuse ne répond pas.
+    if ($('code').hidden) $('loading').textContent = "Can't reach the eReader. Is From phone open on it? Then reload this page.";
+    return;
+  }
+  sessionStorage.code = code;
+  $('loading').hidden = true; $('code').hidden = true; $('app').hidden = false;
+}
+
+function size(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return Math.round(n / 1024) + ' KB';
+  return (n / 1048576).toFixed(n < 104857600 ? 1 : 0) + ' MB';
+}
+
+function error(e) { $('error').textContent = e ? (e.message || e) : '' }
+
+async function load(dir) {
+  const entries = await api('GET', 'list', { path: dir });
+  here = dir; open = null; error();
+  entries.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // Le chemin : chaque dossier se touche.
+  const path = $('path'); path.textContent = '';
+  const parts = dir ? dir.split('/') : [];
+  [['eReader', '']].concat(parts.map((p, i) => [p, parts.slice(0, i + 1).join('/')])).forEach(([label, to], i) => {
+    if (i) path.append(' / ');
+    const a = document.createElement('a'); a.href = '#'; a.textContent = label;
+    a.onclick = e => { e.preventDefault(); load(to).catch(error) };
+    path.append(a);
+  });
+  $('hint').hidden = !!dir;
+  if (!dir) path.textContent = ''; // à la racine : le titre suffit
+  const list = $('list'); list.textContent = '';
+  if (!entries.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Empty folder'; list.append(li) }
+  for (const entry of entries) list.append(row(entry));
+}
+
+function row(entry) {
+  const li = document.createElement('li');
+  const r = document.createElement('div'); r.className = 'row';
+  const icon = document.createElement('span'); icon.className = 'icon'; icon.textContent = entry.dir ? '📁' : '📄';
+  const name = document.createElement('span'); name.className = 'name'; name.textContent = entry.name;
+  const info = document.createElement('span'); info.className = 'size'; info.textContent = size(entry.size);
+  const more = document.createElement('button'); more.className = 'more'; more.textContent = '⋯';
+  r.append(icon, name, info, more);
+  li.append(r);
+  const path = join(here, entry.name);
+  name.onclick = icon.onclick = () => {
+    if (entry.dir) load(path).catch(error);
+    else location.href = '/api/file?' + q({ path, code });
+  };
+  more.onclick = () => { open = open == entry.name ? null : entry.name; document.querySelectorAll('.actions').forEach(a => a.remove()); if (open) li.append(actions(entry, path)) };
+  return li;
+}
+
+function actions(entry, path) {
+  const box = document.createElement('div'); box.className = 'actions';
+  const button = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; box.append(b) };
+  button('Rename', async () => {
+    const to = prompt('New name', entry.name);
+    if (!to || to == entry.name) return;
+    try { await api('POST', 'move', { from: path, to: join(here, to) }); load(here) } catch (e) { error(e) }
+  });
+  button('Move', async () => {
+    const folders = await api('GET', 'folders').catch(error);
+    if (!folders) return;
+    const select = document.createElement('select');
+    for (const f of folders) {
+      if (f == here || f == path || f.startsWith(path + '/')) continue;
+      const o = document.createElement('option'); o.value = f; o.textContent = f ? 'eReader / ' + f.replaceAll('/', ' / ') : 'eReader'; select.append(o);
+    }
+    box.textContent = '';
+    box.append(select);
+    button('Move here', async () => {
+      try { await api('POST', 'move', { from: path, to: join(select.value, entry.name) }); load(here) } catch (e) { error(e) }
+    }, 'main');
+  });
+  button('Delete', async () => {
+    if (!confirm('Delete ' + entry.name + (entry.dir ? ' and everything in it' : '') + '?')) return;
+    try { await api('POST', 'delete', { path }); load(here) } catch (e) { error(e) }
+  }, 'danger');
+  return box;
+}
+
+$('folder').onclick = async () => {
+  const name = prompt('Folder name');
+  if (!name) return;
+  try { await api('POST', 'mkdir', { path: join(here, name) }); load(here) } catch (e) { error(e) }
+};
+
+// L'envoi : un fichier à la fois, avec son pourcentage.
+const queue = []; let busy = false;
+$('send').onclick = () => $('pick').click();
+$('pick').onchange = () => { add($('pick').files, here); $('pick').value = '' };
+document.body.ondragover = e => e.preventDefault();
+document.body.ondrop = e => { e.preventDefault(); add(e.dataTransfer.files, here) };
+function add(files, dir) {
+  for (const f of files) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class=n></span><span class=s>Waiting</span>';
+    li.firstChild.textContent = f.name;
+    $('uploads').prepend(li);
+    queue.push([f, dir, li.lastChild]);
+  }
+  next();
+}
+function next() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const [f, dir, s] = queue.shift();
+  const x = new XMLHttpRequest();
+  x.open('PUT', '/upload/' + encodeURIComponent(f.name) + (dir ? '?' + q({ dir }) : ''));
+  x.setRequestHeader('X-Code', code);
+  x.upload.onprogress = e => { if (e.lengthComputable) s.textContent = Math.floor(100 * e.loaded / e.total) + ' %' };
+  x.onload = () => {
+    s.textContent = (x.status == 200 ? '✓ ' : '✗ ') + x.responseText;
+    busy = false;
+    if (x.status == 403) return askCode(x.responseText);
+    if (!queue.length) load(here).catch(error);
+    next();
+  };
+  x.onerror = () => { s.textContent = '✗ eReader not reachable'; busy = false; next() };
+  x.send(f);
+}
+
+if (code.length == 4) start(); else askCode('');
+</script>
+</body>
+</html>

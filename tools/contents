@@ -1,0 +1,7 @@
+fonts
+certs
+images
+dict
+tools/boot/start.sh
+tools/boot/wifi.sh
+tools/boot/bt.sh

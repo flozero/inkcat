@@ -1,0 +1,6 @@
+/build/
+/data/
+server/.kobo-auth
+/server/releases/public/
+__pycache__/
+server/node_modules/
