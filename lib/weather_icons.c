@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "lang.h"
 #include "ui.h"
 
 // Les icônes sont pensées dans un carré de 100 unités, centré en (0, 0), y vers le bas.
@@ -129,31 +130,31 @@ void weather_icon(int cx, int cy, int size, int code, int day) {
 
 const char *weather_condition(int code) {
     switch (code) {
-    case 0: return "Clear";
-    case 1: return "Mainly clear";
-    case 2: return "Partly cloudy";
-    case 3: return "Overcast";
-    case 45: return "Fog";
-    case 48: return "Freezing fog";
-    case 51: return "Light drizzle";
-    case 53: return "Drizzle";
-    case 55: return "Heavy drizzle";
-    case 56: case 57: return "Freezing drizzle";
-    case 61: return "Light rain";
-    case 63: return "Rain";
-    case 65: return "Heavy rain";
-    case 66: case 67: return "Freezing rain";
-    case 71: return "Light snow";
-    case 73: return "Snow";
-    case 75: return "Heavy snow";
-    case 77: return "Snow grains";
-    case 80: return "Light showers";
-    case 81: return "Showers";
-    case 82: return "Heavy showers";
-    case 85: return "Snow showers";
-    case 86: return "Heavy snow showers";
-    case 95: return "Thunderstorm";
-    case 96: case 99: return "Thunderstorm with hail";
+    case 0: return tr("Clear");
+    case 1: return tr("Mainly clear");
+    case 2: return tr("Partly cloudy");
+    case 3: return tr("Overcast");
+    case 45: return tr("Fog");
+    case 48: return tr("Freezing fog");
+    case 51: return tr("Light drizzle");
+    case 53: return tr("Drizzle");
+    case 55: return tr("Heavy drizzle");
+    case 56: case 57: return tr("Freezing drizzle");
+    case 61: return tr("Light rain");
+    case 63: return tr("Rain");
+    case 65: return tr("Heavy rain");
+    case 66: case 67: return tr("Freezing rain");
+    case 71: return tr("Light snow");
+    case 73: return tr("Snow");
+    case 75: return tr("Heavy snow");
+    case 77: return tr("Snow grains");
+    case 80: return tr("Light showers");
+    case 81: return tr("Showers");
+    case 82: return tr("Heavy showers");
+    case 85: return tr("Snow showers");
+    case 86: return tr("Heavy snow showers");
+    case 95: return tr("Thunderstorm");
+    case 96: case 99: return tr("Thunderstorm with hail");
     }
-    return "Cloudy";
+    return tr("Cloudy");
 }

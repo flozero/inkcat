@@ -8,6 +8,7 @@
 
 #include "cJSON.h"
 #include "files.h"
+#include "lang.h"
 #include "paths.h"
 #include "ui.h"
 #include "json_file.h"
@@ -93,7 +94,7 @@ static size_t field_size(int i) {
 
 static void draw_form(struct drive *d, int adding) {
     ui_clear();
-    ui_title_bar(adding ? "Add drive" : "Edit drive", NULL);
+    ui_title_bar(adding ? tr("Add drive") : tr("Edit drive"), NULL);
     for (int i = 0; i < FIELDS; i++) {
         char value[600];
         if (i == FIELD_PASSWORD && d->password[0]) {
@@ -102,12 +103,12 @@ static void draw_form(struct drive *d, int adding) {
             memset(value, '*', n);
             value[n] = 0;
         } else {
-            snprintf(value, sizeof value, "%s", field(d, i)[0] ? field(d, i) : "Not set");
+            snprintf(value, sizeof value, "%s", field(d, i)[0] ? field(d, i) : tr("Not set"));
         }
-        ui_row(field_rect(i), labels[i], value);
+        ui_row(field_rect(i), tr(labels[i]), value);
     }
-    ui_button(button_rect(0), "Test", UI_PLAIN);
-    ui_button(button_rect(1), "Save", UI_FILLED);
+    ui_button(button_rect(0), tr("Test"), UI_PLAIN);
+    ui_button(button_rect(1), tr("Save"), UI_FILLED);
     struct ui_rect help = {UI_MARGIN, button_rect(0).y + UI_BUTTON_HEIGHT + 2 * UI_GAP, screen.width - 2 * UI_MARGIN, 400};
     ui_text_wrap(help, "A WebDAV address, for example http://192.168.1.10:8090 (rclone serve webdav), "
                        "https://cloud.example.com/remote.php/dav/files/me/ (Nextcloud) or a NAS.",
@@ -118,12 +119,12 @@ static void draw_form(struct drive *d, int adding) {
 static void test(struct drive *d) {
     char url[600];
     dav_root(d, url, sizeof url);
-    ui_message("Connecting…");
+    ui_message(tr("Connecting…"));
     struct items found = {0};
     int ok = dav_list(d, url, &found) == 0;
     ui_message_hide();
     char text[400];
-    if (ok) snprintf(text, sizeof text, "Connected: %d item%s", found.count, found.count == 1 ? "" : "s");
+    if (ok) snprintf(text, sizeof text, tr_count(found.count, "Connected: %d item", "Connected: %d items"), found.count);
     else snprintf(text, sizeof text, "%s", dav_error);
     items_free(&found);
     ui_say(text, 1500);
@@ -144,8 +145,8 @@ int drive_form(struct drive *d) {
             if (!ui_inside(field_rect(i), e.x, e.y)) continue;
             char value[600];
             snprintf(value, sizeof value, "%s", field(&edit, i));
-            if (!ui_keyboard(labels[i], value, field_size(i))) break;
-            if (snprintf(field(&edit, i), field_size(i), "%s", value) >= (int)field_size(i)) ui_say("Too long: cut", 1500);
+            if (!ui_keyboard(tr(labels[i]), value, field_size(i))) break;
+            if (snprintf(field(&edit, i), field_size(i), "%s", value) >= (int)field_size(i)) ui_say(tr("Too long: cut"), 1500);
             draw_form(&edit, adding);
             ui_show((struct ui_rect){0, UI_BAR_HEIGHT, screen.width, screen.height - UI_BAR_HEIGHT});
         }
@@ -156,7 +157,7 @@ int drive_form(struct drive *d) {
         }
         if (ui_inside(button_rect(1), e.x, e.y)) {
             if (!edit.name[0]) {
-                ui_say("Give the drive a name", 1500);
+                ui_say(tr("Give the drive a name"), 1500);
                 continue;
             }
             if (!url_ok) {
@@ -165,7 +166,7 @@ int drive_form(struct drive *d) {
             }
             if (adding) {
                 if (drive_count == DRIVES_MAX) {
-                    ui_say("Too many drives", 1500);
+                    ui_say(tr("Too many drives"), 1500);
                     continue;
                 }
                 d = &drives[drive_count++];

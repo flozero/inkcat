@@ -43,6 +43,9 @@
 </ul>
 <label class="check"><input type="checkbox" id="agree"> I have a copy of my books</label>
 </div>
+<label class="check" id="with-ssh"><input type="checkbox" id="ssh"> Open SSH, for developers or an AI agent</label>
+<label class="field" id="ssh-secret">SSH password, 8 characters or more
+<input type="password" id="ssh-password" autocomplete="new-password"></label>
 <p class="actions"><button id="install" class="filled"></button></p>
 </div>
 <p id="problem" class="note" hidden><span></span> <button id="reload">Try again</button></p>
@@ -50,7 +53,8 @@
 <ul class="rows">
 <li id="row-kobo"><div><strong>Use Kobo's interface</strong> Inkcat stays, ready to come back</div><button data-action="kobo">Use</button></li>
 <li id="row-inkcat"><div><strong>Use Inkcat</strong> Start on Inkcat again</div><button data-action="inkcat">Use</button></li>
-<li id="row-ssh-on"><div><strong>Open SSH</strong> For developers: to work on it from a computer, or with an AI agent</div><button data-action="ssh-on">Open</button></li>
+<li id="row-ssh-on"><div><strong>Open SSH</strong> For developers: to work on it from a computer, or with an AI agent
+<input type="password" id="ssh-new" autocomplete="new-password" placeholder="New password, 8 or more" aria-label="New SSH password"></div><button data-action="ssh-on">Open</button></li>
 <li id="row-ssh-off"><div><strong>Close SSH</strong> It is open: a computer on your Wi-Fi can connect with the password</div><button data-action="ssh-off">Close</button></li>
 <li><div><strong>Remove Inkcat</strong> Your books, your progress and your notes stay</div><button id="remove">Remove</button></li>
 </ul>
@@ -66,6 +70,8 @@
 <section id="done" hidden>
 <h1></h1>
 <ol></ol>
+<div id="restart" class="restart" hidden><img src="restart.svg" alt="A black screen with a crossed-out power sign and three dots" width="150" height="200">
+<p><strong>The Kobo shows this screen while it works.</strong> It is normal: do not turn it off, and wait.</p></div>
 <p class="small"></p>
 <p class="actions"><button class="clear">OK</button></p>
 </section>

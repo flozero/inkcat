@@ -23,8 +23,8 @@ Images can be JPEG, PNG or WebP. An image named `cover.jpg` in the folder of the
 ## While you read
 
 - The page buttons turn the pages. Hold the screen to open the menu.
-- Double tap a speech bubble to zoom on it, and drag to move. Double tap again to zoom out.
-- Each series keeps its direction, horizontal (one page at a time) or vertical (a long strip), and its fit: the whole page, or the full width.
+- Tap twice on a speech bubble to zoom on it, and drag to move. Tap twice again to zoom out.
+- Each series keeps its own settings: page by page or a long strip, and the whole page or the full width.
 - After the last page, a screen shows the next chapter. The forward button opens it.
 
 ## Read without Wi-Fi

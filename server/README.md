@@ -1,4 +1,4 @@
-# Mangas server (Cloudflare Worker)
+# Inkcat server (Cloudflare Worker)
 
 A small replacement for Suwayomi-Server, for the Kobo Mangas app. It speaks the part of the
 Suwayomi GraphQL API that `apps/mangas/suwayomi.c` uses, so the Kobo works unchanged:
@@ -11,7 +11,7 @@ Suwayomi GraphQL API that `apps/mangas/suwayomi.c` uses, so the Kobo works uncha
 - `/api/backups`: the backups of the eReaders (below)
 - `/api/media`: books and audiobooks, their search and their cloud (below)
 
-- `GET /update/release` and `GET /update/files/<sha256>`: the published kobo-os updates. They are static files of a
+- `GET /update/release` and `GET /update/files/<sha256>`: the published updates of Inkcat. They are static files of a
   second Worker, `kobo-releases` (`releases/`), which has no public address: this one calls it through the `RELEASES`
   service binding. Published by `tools/release` only, so deploying this Worker never drops them.
 
@@ -25,7 +25,7 @@ Sources: MangaDex in French and in English (one source per language), via its pu
 A cron (`src/cron.js`) checks every 6 hours that each source still works (a list, a series, its
 chapters, a chapter's pages, one image) and twice an hour fetches new chapters for the followed series,
 10 at a time, the oldest check first (480 checks a day). The Kobo shows "Broken" next to a failing source and
-unread badges for new chapters. Several Kobos can share the server: a series is followed as long as one of them
+unread badges for new chapters. Several readers can share the server: a series is followed as long as one of them
 had it in its library in the last 30 days.
 Test it locally: `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+*/6+*+*+*`.
 
@@ -53,7 +53,7 @@ JPEG/PNG/WebP content, end of file).
 
 - GraphQL: `cloud { bytes maxBytes waiting series { chapters bytes manga { … } } }`, `saveToCloud(chapters)`,
   `removeFromCloud(id, chapters)` (no `chapters`: the whole series), and `isDownloaded` and `cloudWaiting` on a
-  chapter. `syncCloud` only answers the apps from before December 27, 2026.
+  chapter.
 - Every minute the cron takes about 40 pages of the chapters asked for (a Worker is limited to 50 requests; half
   for MangaDex, which wants a report per image). A page a Kobo reads meanwhile is stored on the way. A failing
   chapter is retried later and later, then dropped after about 6 days.
@@ -68,7 +68,7 @@ First time, in this order:
 2. My Profile > API Tokens > the token of `CLOUDFLARE_API_TOKEN` > Edit: add Account > Workers R2 Storage > Edit.
    `wrangler deploy` then creates the bucket itself. Without this permission, create it by hand:
    `npx wrangler r2 bucket create kobo-mangas`.
-3. Deploy the Worker (below), then update the app on the Kobos.
+3. Deploy the Worker (below), then update Inkcat on the readers.
 
 If the Worker is deployed before R2 is enabled, the deploy fails and the previous Worker keeps running (the
 migration only adds tables and columns). A new app with the old Worker only shows the chapters the server already
@@ -100,7 +100,7 @@ npx wrangler dev --port 8799           # with the updates: mkdir -p releases/pub
                                        # -c wrangler.toml -c releases/wrangler.toml
 ```
 
-On the Kobo (or the emulator), Mangas > Suwayomi address: `http://kobo:<password>@<pc-ip>:8799`.
+On the Kobo (or the emulator), Settings > Server: `http://kobo:<password>@<pc-ip>:8799`.
 
 ## Deploy
 
@@ -117,7 +117,7 @@ mkdir -p releases/public && npx wrangler deploy -c releases/wrangler.toml   # on
 npx wrangler deploy                     # prints https://kobo-mangas.<account>.workers.dev
 ```
 
-Then on the Kobo, Mangas > Suwayomi address: `https://kobo:<password>@kobo-mangas.<account>.workers.dev`.
+Then on the Kobo, Settings > Server: `https://kobo:<password>@kobo-mangas.<account>.workers.dev`.
 
 The series ids are not the ones of the Suwayomi on the PC: series added to the Kobo library
 from that server must be found again through the Worker.

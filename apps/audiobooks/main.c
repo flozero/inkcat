@@ -24,6 +24,7 @@
 #include "buttons.h"
 #include "cJSON.h"
 #include "json_file.h"
+#include "lang.h"
 #include "media.h"
 #include "media_bar.h"
 #include "media_screen.h"
@@ -276,13 +277,13 @@ static int timer_over(void) {
 
 static void timer_text(char *out, size_t size) {
     timer_shown = timer_left();
-    if (timer == TIMER_OFF) snprintf(out, size, "Sleep timer");
-    else if (timer == TIMER_TRACK) snprintf(out, size, "End of track");
-    else snprintf(out, size, "%d min left", timer_shown > 0 ? timer_shown : 0);
+    if (timer == TIMER_OFF) snprintf(out, size, tr("Sleep timer"));
+    else if (timer == TIMER_TRACK) snprintf(out, size, tr("End of track"));
+    else snprintf(out, size, tr("%d min left"), timer_shown > 0 ? timer_shown : 0);
 }
 
 static void timer_menu(void) {
-    struct ui_filter menu = {"Stop playing after", {"Never", "15 minutes", "30 minutes", "1 hour", "This track", NULL}, timer};
+    struct ui_filter menu = {tr("Stop playing after"), {tr("Never"), tr("15 minutes"), tr("30 minutes"), tr("1 hour"), tr("This track"), NULL}, timer};
     if (!ui_filter_menu(&menu, 1)) return;
     timer = menu.current;
     timer_end = now_ms() + timer_minutes[timer] * 60000L;
@@ -383,7 +384,7 @@ static void draw_output(void) {
     ui_fill(r, WHITE);
     char text[120];
     if (bt_connected(output_name, sizeof output_name)) snprintf(text, sizeof text, "%s", output_name);
-    else snprintf(text, sizeof text, "No speaker · tap to connect one");
+    else snprintf(text, sizeof text, tr("No speaker · tap to connect one"));
     int width = ui_text_width(text, UI_TEXT, 0) + UI_ICON + UI_GAP / 2;
     int x = r.x + (r.w - width) / 2;
     icon_bluetooth(x + UI_ICON / 2, r.y + r.h / 2, bt_enabled(), BLACK);
@@ -402,7 +403,7 @@ static void draw_player(void) {
     draw_title();
     char title[260], count[64];
     track_title(title, sizeof title, book->track);
-    snprintf(count, sizeof count, "Track %d of %d", book->track + 1, track_count);
+    snprintf(count, sizeof count, tr("Track %d of %d"), book->track + 1, track_count);
     struct ui_rect r = {UI_MARGIN, 290, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
     ui_text_center(r, title, UI_TEXT_TITLE, 1, BLACK);
     ui_text_center((struct ui_rect){r.x, r.y + UI_TEXT_TITLE + 16, r.w, UI_TEXT_SMALL}, count, UI_TEXT_SMALL, 0, BLACK);
@@ -419,13 +420,13 @@ static int find_output(void) {
     if (bt_connected(name, sizeof name)) return 1;
     if (!bt_enabled()) {
         bt_enable(1);
-        ui_message("Turning Bluetooth on…");
+        ui_message(tr("Turning Bluetooth on…"));
         for (int i = 0; i < 15 && !bt_connected(name, sizeof name); i++) sleep_ms(1000);
         ui_message_hide();
         status_bar_redraw();
         if (bt_connected(name, sizeof name)) return 1;
     }
-    ui_say("Connect a Bluetooth speaker", 1500);
+    ui_say(tr("Connect a Bluetooth speaker"), 1500);
     bt_page();
     return bt_connected(name, sizeof name) ? 1 : -1;
 }
@@ -575,7 +576,7 @@ static void player_screen(void) {
         if (check_end()) {
             draw_player();
             ui_show(full());
-            if (failed) ui_say("Speaker disconnected", 1500);
+            if (failed) ui_say(tr("Speaker disconnected"), 1500);
             continue;
         }
         if (type == UI_TIMEOUT) { // le temps, et la position gardée
@@ -726,11 +727,11 @@ static struct ui_rect row_rect(int row) {
 
 static void draw_list(void) {
     ui_clear();
-    ui_title_bar("Audiobooks", "Discover");
+    ui_title_bar(tr("Audiobooks"), tr("Discover"));
     if (book_count == 0) {
         struct ui_rect r = {UI_MARGIN, LIST_TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
-        ui_text_center(r, "No audiobook yet", UI_TEXT_TITLE, 1, BLACK);
-        ui_text_center((struct ui_rect){r.x, r.y + 100, r.w, UI_TEXT}, "Tap « Discover », or put MP3 files in the Audiobooks folder",
+        ui_text_center(r, tr("No audiobook yet"), UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center((struct ui_rect){r.x, r.y + 100, r.w, UI_TEXT}, tr("Tap « Discover », or put MP3 files in the Audiobooks folder"),
                        UI_TEXT, 0, BLACK);
         return;
     }
@@ -739,11 +740,11 @@ static void draw_list(void) {
         int i = list_page * ROWS + row;
         if (i >= book_count) break;
         char subtitle[120];
-        if (!books[i].listened) snprintf(subtitle, sizeof subtitle, "Not started");
+        if (!books[i].listened) snprintf(subtitle, sizeof subtitle, tr("Not started"));
         else {
             char at[32];
             clock_text(at, sizeof at, books[i].position);
-            snprintf(subtitle, sizeof subtitle, "Track %d · %s", books[i].track + 1, at);
+            snprintf(subtitle, sizeof subtitle, tr("Track %d · %s"), books[i].track + 1, at);
         }
         ui_row(row_rect(row), books[i].name, subtitle);
     }
@@ -784,7 +785,7 @@ static void draw_track(int row, int i) {
 
 static void draw_page(void) {
     ui_clear();
-    ui_title_bar("Audiobooks", NULL);
+    ui_title_bar(tr("Audiobooks"), NULL);
     int width = screen.width - 2 * UI_MARGIN;
     ui_text_wrap((struct ui_rect){UI_MARGIN, PAGE_TOP, width, 2 * UI_TEXT_TITLE * 4 / 3}, book->name, UI_TEXT_TITLE, 1, 2, BLACK);
     long total = 0, heard = book->position;
@@ -795,11 +796,11 @@ static void draw_page(void) {
     char at[32], all[32], text[100];
     clock_text(at, sizeof at, heard);
     clock_text(all, sizeof all, total);
-    snprintf(text, sizeof text, "%s of %s", at, all);
+    snprintf(text, sizeof text, tr("%s of %s"), at, all);
     int y = PAGE_BAR - UI_GAP - UI_TEXT_SMALL - 20 - UI_GAUGE_HEIGHT;
     ui_gauge(UI_MARGIN, y, width, total > 0 ? (double)heard / total : 0);
     ui_text(UI_MARGIN, y + UI_GAUGE_HEIGHT + 20, text, UI_TEXT_SMALL, 0, BLACK);
-    media_bar(PAGE_BAR, book->listened ? "Continue" : "Listen");
+    media_bar(PAGE_BAR, book->listened ? tr("Continue") : tr("Listen"));
     for (int row = 0; row < TRACK_ROWS && track_page * TRACK_ROWS + row < track_count; row++) draw_track(row, track_page * TRACK_ROWS + row);
     ui_pager(track_page, track_pages(), 0);
 }
@@ -818,7 +819,7 @@ static void book_path(char *out, size_t size) {
 
 static void book_screen(struct book *b) {
     book = b;
-    ui_message("Opening…");
+    ui_message(tr("Opening…"));
     load_tracks(b);
     ui_message_hide();
     if (track_count == 0) return;
@@ -842,7 +843,7 @@ static void book_screen(struct book *b) {
         }
         if (button == MEDIA_BAR_CLOUD) {
             media_save_file(MEDIA_AUDIO, path, book->name, "");
-        } else if (button == MEDIA_BAR_DELETE && ui_confirm("Delete this audiobook?", "Delete", "Keep")) {
+        } else if (button == MEDIA_BAR_DELETE && ui_confirm(tr("Delete this audiobook?"), tr("Delete"), tr("Keep"))) {
             media_erase(path);
             b->listened = 0; // sa progression part aussi (progress_save)
             return;

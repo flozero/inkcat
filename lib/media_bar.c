@@ -1,5 +1,6 @@
 #include "media_bar.h"
 
+#include "lang.h"
 #include "place_icon.h"
 #include "ui.h"
 
@@ -17,7 +18,7 @@ static struct ui_rect button_rect(int top, int button) {
 void media_bar(int y, const char *play) {
     struct ui_rect trash = button_rect(y, MEDIA_BAR_DELETE);
     ui_play_button(button_rect(y, MEDIA_BAR_PLAY), play);
-    ui_button(button_rect(y, MEDIA_BAR_CLOUD), "Save to the cloud", UI_PLAIN);
+    ui_button(button_rect(y, MEDIA_BAR_CLOUD), tr("Save to the cloud"), UI_PLAIN);
     ui_button(trash, "", UI_PLAIN);
     delete_icon(trash.x + trash.w / 2, trash.y + trash.h / 2, BLACK);
     for (int button = MEDIA_BAR_PLAY; button <= MEDIA_BAR_DELETE; button++) {

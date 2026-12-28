@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 #include "buttons.h"
-#include "countdown.h"
+#include "alarm.h"
 #include "cpu.h"
 #include "paths.h"
 #include "status.h"
@@ -211,9 +211,9 @@ static int wait_button(long ms) {
     }
 }
 
-// Le prochain réveil : la minute suivante, ou la fin de la minuterie (lib/countdown.h) si elle vient avant.
+// Le prochain réveil : la minute suivante, ou ce qui sonne avant (lib/alarm.h).
 static long next_wake_ms(void) {
-    long minute = status_ms_to_next_minute(), left = countdown_left_ms();
+    long minute = status_ms_to_next_minute(), left = alarm_left_ms();
     return left >= 0 && left < minute ? left : minute;
 }
 

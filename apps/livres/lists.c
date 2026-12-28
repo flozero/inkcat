@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "cpu.h"
+#include "lang.h"
 #include "timing.h"
 #include "ui.h"
 
@@ -67,7 +68,7 @@ static int before_or_at(fz_location a, fz_location b) {
 static void draw_contents(int page, int here) {
     int rows = per_page(CONTENTS_ROW), pages = (entry_count + rows - 1) / rows;
     ui_clear();
-    ui_title_bar("Contents", NULL);
+    ui_title_bar(tr("Contents"), NULL);
     for (int k = 0; k < rows && page * rows + k < entry_count; k++) {
         int i = page * rows + k;
         struct ui_rect r = row_rect(k, CONTENTS_ROW);
@@ -92,7 +93,7 @@ int contents_screen(fz_location current, fz_location *chosen) {
     fz_always(ctx) fz_drop_outline(ctx, outline);
     fz_catch(ctx) entry_count = 0;
     if (entry_count == 0) {
-        ui_say("This book has no table of contents", 1600);
+        ui_say(tr("This book has no table of contents"), 1600);
         return 0;
     }
     int here = 0; // la dernière entrée avant la page lue
@@ -118,7 +119,7 @@ int contents_screen(fz_location current, fz_location *chosen) {
             struct entry *entry = &entries[page * rows + k];
             if (!ui_inside(row_rect(k, CONTENTS_ROW), e.x, e.y)) continue;
             if (entry->loc.chapter < 0) {
-                ui_say("This entry has no page", 1600);
+                ui_say(tr("This entry has no page"), 1600);
                 break;
             }
             *chosen = entry->loc;
@@ -221,7 +222,7 @@ static void search_book(void) {
     while (length > 0 && needle[length - 1] == ' ') length--;
     result_count = 0;
     if (length == 0) return;
-    ui_message("Searching…");
+    ui_message(tr("Searching…"));
     cpu_boost(1);
     long start = now_ms();
     fz_location l = fz_make_location(0, 0);
@@ -243,9 +244,9 @@ static void draw_results(int page) {
     char title[160];
     snprintf(title, sizeof title, "« %s » · %d%s", query, result_count, result_count == RESULTS ? "+" : "");
     ui_clear();
-    ui_title_bar(title, "Search");
+    ui_title_bar(title, tr("Search"));
     if (!result_count) {
-        ui_text_center((struct ui_rect){UI_MARGIN, TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE}, "Nothing found", UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center((struct ui_rect){UI_MARGIN, TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE}, tr("Nothing found"), UI_TEXT_TITLE, 1, BLACK);
         return;
     }
     for (int k = 0; k < rows && page * rows + k < result_count; k++) {
@@ -265,7 +266,7 @@ static void draw_results(int page) {
 
 int search_screen(struct found *chosen) {
     if (!results) results = malloc(RESULTS * sizeof *results);
-    if (!results || !ui_keyboard("Search in this book", query, sizeof query) || !query[0]) return 0;
+    if (!results || !ui_keyboard(tr("Search in this book"), query, sizeof query) || !query[0]) return 0;
     int page = 0, rows = per_page(RESULT_ROW);
     search_book();
     draw_results(page);
@@ -281,7 +282,7 @@ int search_screen(struct found *chosen) {
         if (turn || type != UI_TAP) continue;
         int hit = ui_title_bar_hit(e.x, e.y);
         if (hit == UI_BACK) return 0;
-        if (hit == UI_ACTION && ui_keyboard("Search in this book", query, sizeof query)) {
+        if (hit == UI_ACTION && ui_keyboard(tr("Search in this book"), query, sizeof query)) {
             page = 0;
             search_book();
             draw_results(page);
@@ -310,12 +311,12 @@ static struct ui_rect delete_rect(int k) {
 static void draw_notes(int page) {
     int rows = per_page(NOTES_ROW), pages = (mark_count + rows - 1) / rows;
     ui_clear();
-    ui_title_bar("Annotations", NULL);
+    ui_title_bar(tr("Annotations"), NULL);
     if (mark_count == 0) {
         struct ui_rect r = {UI_MARGIN, TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
-        ui_text_center(r, "No annotations yet", UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center(r, tr("No annotations yet"), UI_TEXT_TITLE, 1, BLACK);
         r.y += 100, r.h = UI_TEXT;
-        ui_text_center(r, "Hold the lower pen button and write", UI_TEXT, 0, BLACK);
+        ui_text_center(r, tr("Hold the lower pen button and write"), UI_TEXT, 0, BLACK);
         return;
     }
     for (int k = 0; k < rows && page * rows + k < mark_count; k++) {
@@ -327,8 +328,8 @@ static void draw_notes(int page) {
         ui_text_wrap((struct ui_rect){UI_MARGIN, r.y + 24, width, 2 * (UI_TEXT_SMALL + UI_TEXT_SMALL / 3)}, quoted,
                      UI_TEXT_SMALL, 1, 2, BLACK);
         ui_text_fit(UI_MARGIN, r.y + 24 + 2 * (UI_TEXT_SMALL + UI_TEXT_SMALL / 3) + 12, width,
-                    m->note[0] ? m->note : m->kind == MARK_DRAWING ? "Drawing" : "Highlight", UI_TEXT_SMALL, 0, BLACK);
-        ui_button(delete_rect(k), "Delete", UI_PLAIN);
+                    m->note[0] ? m->note : m->kind == MARK_DRAWING ? tr("Drawing") : tr("Highlight"), UI_TEXT_SMALL, 0, BLACK);
+        ui_button(delete_rect(k), tr("Delete"), UI_PLAIN);
         ui_fill((struct ui_rect){UI_MARGIN, r.y + r.h - UI_HAIRLINE, screen.width - 2 * UI_MARGIN, UI_HAIRLINE}, BLACK);
         ui_pressable_row((struct ui_rect){UI_MARGIN, r.y, screen.width - 2 * UI_MARGIN, r.h});
     }
@@ -355,7 +356,7 @@ int notes_screen(const struct book *b) {
         for (int k = 0; k < rows && page * rows + k < mark_count; k++) {
             int i = page * rows + k;
             if (ui_inside(delete_rect(k), e.x, e.y)) {
-                if (ui_confirm("Delete this annotation?", "Delete", "Keep")) {
+                if (ui_confirm(tr("Delete this annotation?"), tr("Delete"), tr("Keep"))) {
                     marks_delete(i);
                     marks_save(b);
                     pages = (mark_count + rows - 1) / rows;

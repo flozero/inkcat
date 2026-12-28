@@ -8,6 +8,7 @@
 
 #include "buttons.h"
 #include "display.h"
+#include "lang.h"
 #include "paths.h"
 #include "text.h"
 #include "timing.h"
@@ -512,7 +513,7 @@ struct ui_rect ui_continue(struct ui_rect r, const char *title, const char *deta
     struct ui_rect cover = {r.x, r.y, cover_w, cover_h};
     int x = r.x + cover_w + UI_GAP, width = r.x + r.w - UI_ICON - x;
     int top = r.y + (cover_h - UI_TEXT_SMALL - 8 - UI_TEXT - 8 - UI_TEXT_SMALL) / 2;
-    ui_text(x, top, "Continue reading", UI_TEXT_SMALL, 0, BLACK);
+    ui_text(x, top, tr("Continue reading"), UI_TEXT_SMALL, 0, BLACK);
     ui_text_fit(x, top + UI_TEXT_SMALL + 8, width, title, UI_TEXT, 1, BLACK);
     ui_text_fit(x, top + UI_TEXT_SMALL + 8 + UI_TEXT + 8, width, detail, UI_TEXT_SMALL, 0, BLACK);
     ui_chevron((struct ui_rect){r.x, r.y, r.w, cover_h});
@@ -635,11 +636,11 @@ void ui_pager(int page, int pages, int more) {
     pager_next = pages > 0 ? page + 1 < pages : more;
     if (!pager_previous && !pager_next) return; // une seule page
     struct ui_rect previous = pager_button(0), next = pager_button(1);
-    if (pager_previous) ui_button(previous, "Previous", UI_PLAIN), ui_pressable_as(ui_inset(previous, -16), previous, UI_RADIUS);
-    if (pager_next) ui_button(next, "Next", UI_PLAIN), ui_pressable_as(ui_inset(next, -16), next, UI_RADIUS);
+    if (pager_previous) ui_button(previous, tr("Previous"), UI_PLAIN), ui_pressable_as(ui_inset(previous, -16), previous, UI_RADIUS);
+    if (pager_next) ui_button(next, tr("Next"), UI_PLAIN), ui_pressable_as(ui_inset(next, -16), next, UI_RADIUS);
     char text[40];
     if (pages > 0) snprintf(text, sizeof text, "%d / %d", page + 1, pages);
-    else snprintf(text, sizeof text, "Page %d", page + 1);
+    else snprintf(text, sizeof text, tr("Page %d"), page + 1);
     ui_text_center((struct ui_rect){0, previous.y, screen.width, previous.h}, text, UI_TEXT_SMALL, 1, BLACK);
 }
 

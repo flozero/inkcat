@@ -3,11 +3,11 @@ Short answers.
 
 ## Does it work on other Kobo readers?
 
-No. Only the Kobo Libra Colour is supported.
+Not yet, only on the Kobo Libra Colour. Others are considered: [support Inkcat](/support/) if you want more, and ask for yours.
 
 ## Can it break my reader?
 
-Yes, it can. Inkcat changes how the reader starts. After a first installation, if Inkcat does not start, the reader goes back to Kobo's interface on its own. If even that fails, the last way out is a factory reset, which erases everything on it. Copy your books first.
+It can. If Inkcat does not start, the reader goes back to Kobo's interface on its own. If even that fails, the last way out is a factory reset, which erases everything on it. Copy your books first.
 
 ## Can I go back to Kobo's interface?
 
@@ -19,7 +19,7 @@ Not in Inkcat. They are protected (DRM), and only Kobo's interface opens them.
 
 ## Can I install it from Windows or a Mac?
 
-Yes. The [installer](/docs/install/) works on Windows, Mac and Linux.
+Yes, on Windows, Mac and Linux: the [installer](/install/) is a web page, for Chrome or Edge, and there is [an app](/docs/install/#with-the-app) for the others.
 
 ## Do I need the server?
 
@@ -29,7 +29,7 @@ No. It adds backups, free books, a cloud, books read aloud and updates over Wi-F
 
 - The weather sends the position of your city to Open-Meteo, or the name you type to find it.
 - Manga talks to MangaDex, or to your server.
-- Backups go to your own server, if you have one.
+- Backups, **Discover** and updates use your own server, if you have one.
 - The clock is set at startup from `pool.ntp.org`.
 
 ## Is it made by Kobo?
@@ -38,4 +38,4 @@ No. Inkcat is not affiliated with Rakuten Kobo.
 
 ## What does it cost?
 
-Nothing. You can [sponsor it](https://github.com/sponsors/flozero) to help it support more readers. It is free software, under the [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The libraries, the fonts and the dictionary keep their own licences.
+Nothing. You can [support it](/support/) to bring it to more readers. It is free software, under the [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The libraries, the fonts and the dictionary keep their own licences.

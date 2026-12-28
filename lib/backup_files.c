@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "json_file.h"
+#include "lang.h"
 #include "miniz.h"
 #include "paths.h"
 
@@ -17,6 +18,7 @@
 // files/drives.json : il a les mots de passe des drives.
 static const char *const saved[] = {
     "audiobooks/progress.json", "audiobooks/settings.json",
+    "calendar/events.json",
     "files/settings.json",
     "games",
     "livres/library.json", "livres/marks", "livres/words.json",
@@ -151,8 +153,8 @@ static int pack_file(const char *name, void *arg) {
     MZ_TIME_T date = 1577880000; // toujours la même : les mêmes données font la même archive
     int ok = mz_zip_writer_add_mem_ex_v2(&p->zip, name, data, size, NULL, 0, MZ_DEFAULT_LEVEL, 0, 0, &date, NULL, 0, NULL, 0);
     free(data);
-    if (!ok) p->error = "Out of memory";
-    else if (p->zip.m_archive_size > BACKUP_MAX) p->error = "Too much data: over 50 MB";
+    if (!ok) p->error = tr("Out of memory");
+    else if (p->zip.m_archive_size > BACKUP_MAX) p->error = tr("Too much data: over 50 MB");
     return p->error ? -1 : 0;
 }
 
@@ -160,11 +162,11 @@ unsigned char *backup_pack(size_t *size, const char **error) {
     struct pack p = {0};
     data_path(p.data, "");
     void *archive = NULL;
-    if (!mz_zip_writer_init_heap(&p.zip, 0, 0)) p.error = "Out of memory";
-    else if (each_saved(p.data, pack_file, &p) < 0 && !p.error) p.error = "Cannot read the data";
-    if (!p.error && !mz_zip_writer_finalize_heap_archive(&p.zip, &archive, size)) p.error = "Out of memory";
+    if (!mz_zip_writer_init_heap(&p.zip, 0, 0)) p.error = tr("Out of memory");
+    else if (each_saved(p.data, pack_file, &p) < 0 && !p.error) p.error = tr("Cannot read the data");
+    if (!p.error && !mz_zip_writer_finalize_heap_archive(&p.zip, &archive, size)) p.error = tr("Out of memory");
     mz_zip_writer_end(&p.zip);
-    if (!p.error && *size > BACKUP_MAX) p.error = "Too much data: over 50 MB";
+    if (!p.error && *size > BACKUP_MAX) p.error = tr("Too much data: over 50 MB");
     if (p.error) {
         *error = p.error;
         free(archive);
@@ -289,11 +291,11 @@ int backup_unpack(const unsigned char *archive, size_t size, const char **error)
     char path[PATH_SIZE];
     mz_zip_archive zip = {0};
     if (backup_unpack_finish() < 0) { // une remise en place d'avant, coupée
-        *error = "Cannot write";
+        *error = tr("Cannot write");
         return -1;
     }
     if (!mz_zip_reader_init_mem(&zip, archive, size, 0)) {
-        *error = "Damaged backup";
+        *error = tr("Damaged backup");
         return -1;
     }
     char *server = current_server();
@@ -306,11 +308,11 @@ int backup_unpack(const unsigned char *archive, size_t size, const char **error)
     if (result == 0) result = write_file(data_path(path, "restore/ready"), "", 0);
     if (result < 0) {
         remove_tree(data_path(path, "restore"));
-        *error = "Cannot write the backup";
+        *error = tr("Cannot write the backup");
         return -1;
     }
     sync();
     if (backup_unpack_finish() == 0) return 0;
-    *error = "Not finished: restart the eReader";
+    *error = tr("Not finished: restart the eReader");
     return -1;
 }

@@ -132,8 +132,15 @@ sync
 
 # start.sh ne s'arrête jamais, sauf une version à l'essai qui ne marche pas.
 while [ -f start.sh ]; do
-    sh start.sh
-    log "start.sh s'est arrêté (code $?)"
+    # Lancé depuis /tmp (nous aussi, par rcS), et nous hors du dossier : un script ouvert sur /mnt/onboard empêcherait
+    # de la démonter pour la donner au PC (start.sh, usb_data).
+    cp start.sh /tmp/kobo-os-start.sh
+    sh /tmp/kobo-os-start.sh &
+    cd /
+    wait $!
+    code=$?
+    cd "$ROOT"
+    log "start.sh s'est arrêté (code $code)"
     [ -e first-boot ] && kobo_interface "la première installation ne marche pas"
     # L'essai a raté : le menu le dit au démarrage suivant, et remet la version quittée.
     [ -e update/trial ] && [ -e update/outgoing/start.sh ] && : > update/failed && sync && reboot && sleep 60
@@ -141,3 +148,4 @@ while [ -f start.sh ]; do
 done
 # Plus de start.sh (la mémoire abîmée ?) : Nickel, plutôt qu'un écran figé.
 touch use-nickel && sync && reboot
+# fin de boot.sh (rcS et les installateurs cherchent cette ligne : sans elle, le fichier n'est pas entier)

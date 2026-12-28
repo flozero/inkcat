@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "files.h"
+#include "lang.h"
 #include "storage.h"
 #include "ui.h"
 #include "usb.h"
@@ -53,13 +54,13 @@ static struct ui_rect full(void) {
 static void draw(void) {
     key = usb_key_mounted();
     ui_clear();
-    ui_title_bar("Files", NULL);
+    ui_title_bar(tr("Files"), NULL);
     if (page >= pages()) page = pages() - 1;
     for (int row = 0; row < ROWS; row++) {
         int i = page * ROWS + row;
         if (i >= row_count()) break;
         if (item(i) < 0) {
-            ui_row(row_rect(row), "USB key", "Plugged in");
+            ui_row(row_rect(row), tr("USB key"), tr("Plugged in"));
             continue;
         }
         i = item(i);
@@ -69,13 +70,13 @@ static void draw(void) {
             if (storage_space(ereader_root(), &total, &free) == 0) {
                 storage_text(free, a, sizeof a);
                 storage_text(total, b, sizeof b);
-                snprintf(space, sizeof space, "%s free of %s", a, b);
+                snprintf(space, sizeof space, tr("%s free of %s"), a, b);
             }
-            ui_row(row_rect(row), "On device", space);
+            ui_row(row_rect(row), tr("On device"), space);
         }
         else if (i <= drive_count) ui_row(row_rect(row), drives[i - 1].name, drives[i - 1].url);
-        else if (i == drive_count + 1) ui_row(row_rect(row), "From phone", "Send and organize files over Wi-Fi");
-        else ui_row(row_rect(row), "Add drive", "WebDAV: Nextcloud, a NAS, rclone…");
+        else if (i == drive_count + 1) ui_row(row_rect(row), tr("From phone"), tr("Send and organize files over Wi-Fi"));
+        else ui_row(row_rect(row), tr("Add drive"), tr("WebDAV: Nextcloud, a NAS, rclone…"));
     }
     ui_pager(page, pages(), 0);
 }
@@ -90,9 +91,9 @@ static int row_at(int x, int y) {
 static void open_row(int i) {
     i = item(i);
     if (i < 0) {
-        folder_screen(NULL, USB_KEY_DIR, "USB key");
+        folder_screen(NULL, USB_KEY_DIR, tr("USB key"));
     } else if (i == 0) {
-        folder_screen(NULL, ereader_root(), "On device");
+        folder_screen(NULL, ereader_root(), tr("On device"));
     } else if (i <= drive_count) {
         char url[600];
         dav_root(&drives[i - 1], url, sizeof url);
@@ -108,15 +109,15 @@ static void open_row(int i) {
 // Appui long sur un drive : Edit ou Remove.
 static void drive_menu(int i) {
     struct drive *d = &drives[i - 1];
-    struct ui_filter menu = {d->name, {"Edit", "Remove"}, -1};
+    struct ui_filter menu = {d->name, {tr("Edit"), tr("Remove")}, -1};
     if (!ui_filter_menu(&menu, 1)) return;
     if (menu.current == 0) {
         drive_form(d);
         return;
     }
     char question[200];
-    snprintf(question, sizeof question, "Remove %s?", d->name);
-    if (!ui_confirm(question, "Remove", "Cancel")) return;
+    snprintf(question, sizeof question, tr("Remove %s?"), d->name);
+    if (!ui_confirm(question, tr("Remove"), tr("Cancel"))) return;
     memmove(d, d + 1, (drive_count - i) * sizeof *d);
     drive_count--;
     drives_save();

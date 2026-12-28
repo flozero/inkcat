@@ -25,6 +25,7 @@ if [ "$SHOTS_INSIDE" != 1 ]; then
     export TZ="DEMO$(printf '%+d:%02d' $((minutes / 60)) $((${minutes#-} % 60)))"
     python3 "$SITE/tools/demo.py" "$WORK/staged" "$SITE/.books"
     SHOTS_INSIDE=1 WORK="$WORK" unshare -rnm "$0" "$BUILD" "$EMU"
+    python3 "$SITE/tools/gestures.py"
     exit
 fi
 mount -t tmpfs -o size=29g tmpfs "$WORK/build" # la mémoire d’une liseuse, pas celle de ce PC
@@ -85,8 +86,12 @@ app home; shot home
 tap 170 440; shot reading; stop
 app home; tap 736 68; shot control; stop
 app home; tap 1110 440; shot settings
-tap 400 670; shot apps; stop
+tap 400 820; shot apps; stop
 app home; ctl press power; sleep 2; shot sleep; stop
+kept=$(cat "$WORK/build/data/system/settings.json" 2> /dev/null || echo '{}')
+app home; tap 1110 440 600 612 480 716; shot sleep-choice; stop
+app home; ctl press power; sleep 2; shot sleep-picture; stop
+echo "$kept" > "$WORK/build/data/system/settings.json"
 
 app mangas; shot manga; tap 170 580; sleep 2; shot series; stop
 app mangas --continue; shot manga-page; stop
@@ -111,6 +116,7 @@ app notes; shot drawing; tap 220 400; shot canvas; stop
 app files; shot files; tap 400 430; sleep 1; shot phone; stop
 app meteo; shot weather; stop
 app calendar; shot calendar; stop
+app calendar --day "$(date -d tomorrow +%F)"; tap 600 300; shot event; stop
 app games; shot games; tap 300 1550 630 1130
 for guess in "156 347 536 727" "156 156 916 1106" "347 156 727 916" "536 1106 156 916"; do
     for x in $guess 920; do

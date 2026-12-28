@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "lang.h"
 #include "paths.h"
 #include "timing.h"
 #include "words.h"
@@ -170,8 +171,8 @@ static int layout_card(struct ui_rect card, const char *word, const struct entry
     if (draw) {
         int top = card.y + UI_PAD + (UI_BUTTON_HEIGHT - UI_TEXT_TITLE) / 2;
         ui_text_fit(x, top, CARD_WIDTH - MENU_WIDTH - UI_GAP, word, UI_TEXT_TITLE, 1, BLACK);
-        ui_button(menu_button(card), "Menu", UI_PLAIN);
-        if (!count) ui_text(x, y + UI_GAP / 2, "Not in the dictionary", UI_TEXT, 0, BLACK);
+        ui_button(menu_button(card), tr("Menu"), UI_PLAIN);
+        if (!count) ui_text(x, y + UI_GAP / 2, tr("Not in the dictionary"), UI_TEXT, 0, BLACK);
     }
     if (!count) y += UI_GAP / 2 + LINE(UI_TEXT);
     for (int k = 0; k < count; k++) {

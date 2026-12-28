@@ -249,6 +249,29 @@ def make_weather(root):
                   "weather_code": codes, "precipitation_probability_max": [10, 25, 80, 15, 0, 10, 30]}})
 
 
+def make_events(root):
+    today = date.today()
+    events = [("Dentist", 1, "14:30", 60), ("Lunch with Maria", 4, "12:30", 15), ("Library books due", 4, "", 0),
+              ("Train to Porto", 9, "08:15", 1440)]
+    out = []
+    for name, days, hour, remind in events:
+        event = {"title": name, "date": (today + timedelta(days=days)).isoformat(), "remind": remind}
+        if hour:
+            event["time"] = hour
+        out.append(event)
+    write(root / "data/calendar/events.json", {"events": out})
+
+
+def make_sleep_picture(root):
+    w, h = 1264, 1680
+    png(svg(w, h, (
+        f'<rect width="{w}" height="{h}" fill="#1d3f8f"/>{stars(9, 90, w, 900, "#ffe9a8")}'
+        f'<circle cx="240" cy="260" r="110" fill="#ffd34d"/><path d="M830 505L-40 330V720Z" fill="#ffd34d"/>'
+        f'{lighthouse(870, 1190, 1.25, "#fff", "#e0442e", "#111", "#ffd34d")}'
+        f'<path d="M0 1200Q500 1070 {w} 1170V{h}H0Z" fill="#111"/>{waves(1290, w, "#5f8fe8", 11, rows=9)}'
+        f'{cat(400, 1185, 1.5, "#f08a24", "#111")}')), root / "onboard/Sleep/lighthouse.png")
+
+
 def make_stats(root):
     minutes = [(20, 25, 0), (0, 40, 0), (35, 15, 20), (10, 0, 0), (25, 30, 0), (0, 55, 15), (18, 24, 0)]
     write(root / "data/system/stats.json", {
@@ -322,6 +345,8 @@ def main():
     make_audio(root)
     make_words(root)
     make_weather(root)
+    make_events(root)
+    make_sleep_picture(root)
     make_stats(root)
     make_notes(root)
 

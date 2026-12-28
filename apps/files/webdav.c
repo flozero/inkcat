@@ -14,6 +14,7 @@
 #include <time.h>
 
 #include "files.h"
+#include "lang.h"
 #include "mbedtls/base64.h"
 #include "net.h"
 
@@ -46,10 +47,10 @@ static void use_auth(const struct drive *d) {
 }
 
 static void http_fail(int status) {
-    if (status == 401 || status == 403) snprintf(dav_error, sizeof dav_error, "Access denied (user or password?)");
-    else if (status == 404) snprintf(dav_error, sizeof dav_error, "Not found on the server");
-    else if (status == 405) snprintf(dav_error, sizeof dav_error, "This address is not a WebDAV folder");
-    else snprintf(dav_error, sizeof dav_error, "The server answered %d", status);
+    if (status == 401 || status == 403) snprintf(dav_error, sizeof dav_error, tr("Access denied (user or password?)"));
+    else if (status == 404) snprintf(dav_error, sizeof dav_error, tr("Not found on the server"));
+    else if (status == 405) snprintf(dav_error, sizeof dav_error, tr("This address is not a WebDAV folder"));
+    else snprintf(dav_error, sizeof dav_error, tr("The server answered %d"), status);
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +306,7 @@ int dav_list(const struct drive *d, const char *url, struct items *out) {
     printf("PROPFIND %s : %d, %zu octets\n", url, r.status, r.size);
     fflush(stdout);
     if (result < 0) {
-        snprintf(dav_error, sizeof dav_error, "No connection: %s", net_error());
+        snprintf(dav_error, sizeof dav_error, tr("No connection: %s"), net_error());
     } else if (r.status != 207) {
         http_fail(r.status);
         result = -1;
@@ -332,7 +333,7 @@ int dav_download(const struct drive *d, const char *url, const char *path,
     printf("GET %s : %d\n", url, status);
     fflush(stdout);
     if (status < 0) {
-        snprintf(dav_error, sizeof dav_error, "Download failed: %s", net_error());
+        snprintf(dav_error, sizeof dav_error, tr("Download failed: %s"), net_error());
         return -1;
     }
     if (status != 200) {

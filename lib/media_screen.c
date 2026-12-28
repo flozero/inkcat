@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "lang.h"
 #include "media.h"
 #include "storage.h"
 #include "ui.h"
@@ -71,7 +72,7 @@ static void draw_icon(int row) {
     char text[16] = "";
     if (state == MEDIA_QUEUED) snprintf(text, sizeof text, "…");
     if (state == MEDIA_RUNNING) snprintf(text, sizeof text, "%d%%", value % 1000);
-    if (state == MEDIA_FAILED) snprintf(text, sizeof text, "Retry");
+    if (state == MEDIA_FAILED) snprintf(text, sizeof text, tr("Retry"));
     if (text[0]) ui_text_center(r, text, UI_TEXT_SMALL, 1, BLACK);
     else place_icon(r.x + r.w - 36, r.y + r.h / 2, state == MEDIA_READY, m->cloud, BLACK, WHITE);
 }
@@ -97,25 +98,25 @@ static void draw_state(void) {
         char used[32], max[32];
         storage_text(list.bytes, used, sizeof used);
         storage_text(list.max_bytes, max, sizeof max);
-        snprintf(text, sizeof text, "%s of %s", used, max);
+        snprintf(text, sizeof text, tr("%s of %s"), used, max);
         ui_gauge(UI_MARGIN, STATE_TOP, width, list.max_bytes > 0 ? (double)list.bytes / list.max_bytes : 0);
         if (!failed) ui_text(UI_MARGIN, STATE_TOP + UI_GAUGE_HEIGHT + 20, text, UI_TEXT_SMALL, 0, BLACK);
         return;
     }
-    if (query[0]) snprintf(text, sizeof text, "« %s » on %s", query, sources[kind]);
-    else snprintf(text, sizeof text, "Popular on %s", sources[kind]);
+    if (query[0]) snprintf(text, sizeof text, tr("« %s » on %s"), query, sources[kind]);
+    else snprintf(text, sizeof text, tr("Popular on %s"), sources[kind]);
     ui_text_fit(UI_MARGIN, STATE_TOP + (STATE_HEIGHT - UI_TEXT_SMALL) / 2, width, text, UI_TEXT_SMALL, 0, BLACK);
 }
 
 static void draw(void) {
     ui_clear();
-    ui_title_bar("Discover", "Search");
-    for (int i = 0; i < TABS; i++) ui_option(tab_rect(i), tab_names[i], i == tab);
+    ui_title_bar(tr("Discover"), tr("Search"));
+    for (int i = 0; i < TABS; i++) ui_option(tab_rect(i), tr(tab_names[i]), i == tab);
     draw_state();
     if (page >= pages()) page = pages() - 1;
     if (list.count == 0) {
         struct ui_rect r = {UI_MARGIN, LIST_TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT};
-        ui_text_center(r, failed ? media_error : tab == CLOUD ? "Nothing in the cloud" : "Nothing found", UI_TEXT, 1, BLACK);
+        ui_text_center(r, failed ? media_error : tab == CLOUD ? tr("Nothing in the cloud") : tr("Nothing found"), UI_TEXT, 1, BLACK);
         return;
     }
     for (int row = 0; at(row); row++) draw_row(row);
@@ -125,7 +126,7 @@ static void draw(void) {
 
 // Demande la liste au serveur (n : sa page) et montre l'écran.
 static void load(int n) {
-    ui_message(tab == CLOUD ? "Loading…" : "Searching…");
+    ui_message(tab == CLOUD ? tr("Loading…") : tr("Searching…"));
     struct media_list fresh = {0};
     int result = tab == CLOUD ? media_cloud(kind, &fresh) : media_search(kind, query, languages[tab], n, &fresh);
     ui_message_hide();
@@ -167,8 +168,8 @@ static void refresh_icons(void) {
 
 static void change_cloud(struct media *m) {
     int saved = m->cloud == CLOUD_SAVED;
-    if (saved && !ui_confirm("Remove it from the cloud, for everyone?", "Remove", "Keep")) return;
-    ui_message("Asking the cloud…");
+    if (saved && !ui_confirm(tr("Remove it from the cloud, for everyone?"), tr("Remove"), tr("Keep"))) return;
+    ui_message(tr("Asking the cloud…"));
     int result = m->cloud == CLOUD_NO ? media_save(kind, m) : media_remove(kind, m);
     ui_message_hide();
     if (result < 0) ui_say(media_error, 2000);
@@ -179,11 +180,11 @@ static void menu(struct media *m) {
     int percent, state = media_state(kind, m, &percent);
     int going = state == MEDIA_QUEUED || state == MEDIA_RUNNING;
     struct ui_filter choices = {.title = m->title, .current = -1};
-    choices.options[0] = m->cloud == CLOUD_SAVED ? "Remove from the cloud" :
-                         m->cloud == CLOUD_WAITING ? "Stop saving to the cloud" : "Save to the cloud";
+    choices.options[0] = m->cloud == CLOUD_SAVED ? tr("Remove from the cloud") :
+                         m->cloud == CLOUD_WAITING ? tr("Stop saving to the cloud") : tr("Save to the cloud");
     // Un envoi pas fini ne se télécharge pas ; un livre déjà là s'efface depuis la bibliothèque.
     int here = state != MEDIA_READY && (strcmp(m->source, "upload") || m->cloud == CLOUD_SAVED);
-    if (here) choices.options[1] = choices.options[0], choices.options[0] = going ? "Stop the download" : "Download on device";
+    if (here) choices.options[1] = choices.options[0], choices.options[0] = going ? tr("Stop the download") : tr("Download on device");
     if (!ui_filter_menu(&choices, 1)) return;
     if (!here || choices.current == 1) change_cloud(m);
     else if (going) media_cancel(kind, m);
@@ -193,7 +194,7 @@ static void menu(struct media *m) {
 static void search(void) {
     char text[sizeof query];
     snprintf(text, sizeof text, "%s", query);
-    if (!ui_keyboard("A title or an author", text, sizeof text)) return;
+    if (!ui_keyboard(tr("A title or an author"), text, sizeof text)) return;
     snprintf(query, sizeof query, "%s", text);
     if (tab == CLOUD) tab = ENGLISH;
     load(1);

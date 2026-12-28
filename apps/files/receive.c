@@ -40,9 +40,11 @@
 
 #include "cJSON.h"
 #include "files.h"
+#include "lang.h"
 #include "miniz.h"
 #include "qrcodegen/qrcodegen.h"
 #include "sleep.h"
+#include "sleep_image.h"
 #include "storage.h"
 #include "ui.h"
 #include "wifi.h"
@@ -210,6 +212,16 @@ static void reply_text(int fd, int status, const char *text) {
     reply(fd, status, "text/plain; charset=utf-8", text, strlen(text));
 }
 
+// La page, dans la langue de la liseuse : <html lang>, puis receive.html.
+static void reply_page(int fd) {
+    char *html = malloc(sizeof page + 64);
+    if (!html) return;
+    int start = sprintf(html, "<!doctype html>\n<html lang=\"%s\">\n", lang_french() ? "fr" : "en");
+    memcpy(html + start, page, sizeof page);
+    reply(fd, 200, "text/html; charset=utf-8", html, (size_t)start + sizeof page);
+    free(html);
+}
+
 static void url_decode(const char *in, char *out, size_t size) {
     size_t n = 0;
     for (; *in && n + 1 < size; in++) {
@@ -285,7 +297,7 @@ static const char *last_name(const char *path) {
 static void api_list(int fd, const char *path) {
     DIR *d = opendir(path);
     if (!d) {
-        reply_text(fd, 404, "Folder not found");
+        reply_text(fd, 404, tr("Folder not found"));
         return;
     }
     cJSON *list = cJSON_CreateArray();
@@ -343,7 +355,7 @@ static void api_file(int fd, const char *path) {
     struct stat st;
     if (in < 0 || fstat(in, &st) < 0 || !S_ISREG(st.st_mode)) {
         if (in >= 0) close(in);
-        reply_text(fd, 404, "File not found");
+        reply_text(fd, 404, tr("File not found"));
         return;
     }
     char head[700], name[300];
@@ -371,52 +383,58 @@ static int remove_one(const char *path, const struct stat *st, int flag, struct 
     return flag == FTW_DP ? rmdir(path) : unlink(path);
 }
 
-// POST /api/delete?path=, /api/move?from=&to=, /api/mkdir?path= (les chemins de la page).
+// POST /api/delete?path=, /api/move?from=&to=, /api/mkdir?path=, /api/sleep?path= (les chemins de la page).
 static void api_change(int fd, const char *action, const char *target) {
     char rel[700], path[1000], to_rel[700], to[1000];
     param(target, !strcmp(action, "move") ? "from" : "path", rel, sizeof rel);
     if (!rel[0] || resolve(rel, path, sizeof path) < 0) {
-        reply_text(fd, 400, "Not allowed");
+        reply_text(fd, 400, tr("Not allowed"));
         return;
     }
     struct stat st;
     if (!strcmp(action, "mkdir")) {
         if (mkdir(path, 0755) < 0) {
-            reply_text(fd, 409, errno == EEXIST ? "Already exists" : "Cannot create the folder");
+            reply_text(fd, 409, errno == EEXIST ? tr("Already exists") : tr("Cannot create the folder"));
             return;
         }
-        received_add(last_name(path), "New folder");
+        received_add(last_name(path), tr("New folder"));
     } else if (!strcmp(action, "delete")) {
         if (lstat(path, &st) < 0) {
-            reply_text(fd, 404, "Not found");
+            reply_text(fd, 404, tr("Not found"));
             return;
         }
         if (nftw(path, remove_one, 16, FTW_DEPTH | FTW_PHYS) < 0) {
-            reply_text(fd, 500, "Could not delete everything");
+            reply_text(fd, 500, tr("Could not delete everything"));
             return;
         }
-        received_add(last_name(path), "Deleted");
+        received_add(last_name(path), tr("Deleted"));
+    } else if (!strcmp(action, "sleep")) { // une image du dossier Sleep devient celle de l'écran de veille
+        if (strncmp(rel, "Sleep/", 6) || strchr(rel + 6, '/') || !sleep_image_ok(path)) {
+            reply_text(fd, 400, tr("Not allowed"));
+            return;
+        }
+        sleep_image_choose(last_name(path));
     } else if (!strcmp(action, "move")) {
         param(target, "to", to_rel, sizeof to_rel);
         if (!to_rel[0] || resolve(to_rel, to, sizeof to) < 0) {
-            reply_text(fd, 400, "Not allowed");
+            reply_text(fd, 400, tr("Not allowed"));
             return;
         }
         if (lstat(to, &st) == 0) {
-            reply_text(fd, 409, "Already exists there");
+            reply_text(fd, 409, tr("Already exists there"));
             return;
         }
         if (rename(path, to) < 0) {
-            reply_text(fd, 500, errno == EINVAL ? "Cannot move a folder into itself" : "Could not move");
+            reply_text(fd, 500, errno == EINVAL ? tr("Cannot move a folder into itself") : tr("Could not move"));
             return;
         }
         // Le même dossier : renommé ; sinon : déplacé, avec son nouveau dossier.
         const char *a = strrchr(rel, '/'), *b = strrchr(to_rel, '/');
         size_t la = a ? (size_t)(a - rel) : 0, lb = b ? (size_t)(b - to_rel) : 0;
-        if (la == lb && !strncmp(rel, to_rel, la)) received_add(last_name(to), "Renamed");
-        else received_add(last_name(to), "Moved");
+        if (la == lb && !strncmp(rel, to_rel, la)) received_add(last_name(to), tr("Renamed"));
+        else received_add(last_name(to), tr("Moved"));
     } else {
-        reply_text(fd, 404, "Not found");
+        reply_text(fd, 404, tr("Not found"));
         return;
     }
     reply(fd, 200, "application/json", "", 0);
@@ -430,14 +448,14 @@ static void upload(int fd, const char *target, long long length, const char *sta
     url_decode(encoded, decoded, sizeof decoded);
     safe_name(decoded, name, sizeof name);
     if (!name[0] || length < 0) {
-        reply_text(fd, 400, "Bad file name");
+        reply_text(fd, 400, tr("Bad file name"));
         return;
     }
     char dir[1000], path[1300], temp[1300];
     const char *folder;
     if (param(target, "dir", into, sizeof into) && into[0]) { // tel quel, dans le dossier ouvert
         if (resolve(into, dir, sizeof dir) < 0) {
-            reply_text(fd, 400, "Not allowed");
+            reply_text(fd, 400, tr("Not allowed"));
             return;
         }
         folder = last_name(into);
@@ -454,14 +472,14 @@ static void upload(int fd, const char *target, long long length, const char *sta
     make_dir(dir);
     struct statvfs vfs;
     if (statvfs(dir, &vfs) == 0 && (long long)vfs.f_bavail * (long long)vfs.f_frsize < length + SPARE) {
-        reply_text(fd, 507, "Not enough space on the eReader");
+        reply_text(fd, 507, tr("Not enough space on the eReader"));
         return;
     }
     snprintf(path, sizeof path, "%s/%s", dir, name);
     snprintf(temp, sizeof temp, "%s/.%s.part", dir, name);
     FILE *f = fopen(temp, "wb");
     if (!f) {
-        reply_text(fd, 500, "Cannot write on the eReader");
+        reply_text(fd, 500, tr("Cannot write on the eReader"));
         return;
     }
     pthread_mutex_lock(&rx.lock);
@@ -490,7 +508,7 @@ static void upload(int fd, const char *target, long long length, const char *sta
         pthread_mutex_lock(&rx.lock);
         rx.name[0] = 0, rx.changed = 1;
         pthread_mutex_unlock(&rx.lock);
-        reply_text(fd, 500, ok ? "Interrupted" : "Cannot write on the eReader");
+        reply_text(fd, 500, ok ? tr("Interrupted") : tr("Cannot write on the eReader"));
         return;
     }
     rename(temp, path);
@@ -526,7 +544,7 @@ static void serve(int fd) {
     const char *body = end + 4;
     size_t body_have = have - (size_t)(body - head);
     if (!strcmp(method, "GET") && !strcmp(target, "/")) {
-        reply(fd, 200, "text/html; charset=utf-8", page, sizeof page);
+        reply_page(fd);
         return;
     }
     // Le reste : le code (l'en-tête X-Code, ou ?code= pour un téléchargement).
@@ -536,12 +554,12 @@ static void serve(int fd) {
     }
     if (!code[0]) param(target, "code", code, sizeof code);
     if (rx.fails >= MAX_FAILS) {
-        reply_text(fd, 403, "Too many wrong codes: reopen From phone on the eReader");
+        reply_text(fd, 403, tr("Too many wrong codes: reopen From phone on the eReader"));
         return;
     }
     if (strcmp(code, rx.code)) {
         rx.fails++;
-        reply_text(fd, 403, "Wrong code");
+        reply_text(fd, 403, tr("Wrong code"));
         return;
     }
     char rel[700], path[1000];
@@ -554,7 +572,7 @@ static void serve(int fd) {
     } else if (!strcmp(method, "GET") && (!strncmp(target, "/api/list?", 10) || !strncmp(target, "/api/file?", 10))) {
         param(target, "path", rel, sizeof rel);
         if (resolve(rel, path, sizeof path) < 0) {
-            reply_text(fd, 400, "Not allowed");
+            reply_text(fd, 400, tr("Not allowed"));
         } else if (target[5] == 'l') {
             pthread_mutex_lock(&fs_lock);
             api_list(fd, path);
@@ -569,7 +587,7 @@ static void serve(int fd) {
         api_change(fd, action, target);
         pthread_mutex_unlock(&fs_lock);
     } else {
-        reply_text(fd, 404, "Not found");
+        reply_text(fd, 404, tr("Not found"));
     }
 }
 
@@ -702,7 +720,7 @@ static void address(void) {
 static void draw_list(void) {
     struct ui_rect r = {UI_MARGIN, LIST_Y, screen.width - 2 * UI_MARGIN, screen.height - LIST_Y};
     ui_fill(r, WHITE);
-    ui_text(r.x, r.y, "Activity", UI_TEXT_SMALL, 1, BLACK);
+    ui_text(r.x, r.y, tr("Activity"), UI_TEXT_SMALL, 1, BLACK);
     int y = r.y + UI_TEXT_SMALL + 24, row = UI_TEXT + 36;
     pthread_mutex_lock(&rx.lock);
     char lines[RECEIVED + 1][240];
@@ -714,7 +732,7 @@ static void draw_list(void) {
     for (int i = 0; i < rx.received_count && count < RECEIVED; i++) memcpy(lines[count++], rx.received[i], sizeof lines[0]);
     rx.changed = 0;
     pthread_mutex_unlock(&rx.lock);
-    if (!count) ui_text(r.x, y, "Nothing yet", UI_TEXT, 0, BLACK);
+    if (!count) ui_text(r.x, y, tr("Nothing yet"), UI_TEXT, 0, BLACK);
     for (int i = 0; i < count; i++, y += row) {
         char *tab = strchr(lines[i], '\t');
         const char *where = "";
@@ -728,35 +746,35 @@ static void draw_list(void) {
 
 static void draw(void) {
     ui_clear();
-    ui_title_bar("From phone", NULL);
+    ui_title_bar(tr("From phone"), NULL);
     struct ui_rect qr = {(screen.width - QR_SIZE) / 2, QR_TOP, QR_SIZE, QR_SIZE};
     struct ui_rect line = {UI_MARGIN, 0, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
     if (!url[0]) {
         line.y = QR_TOP + 160;
-        ui_text_center(line, "Connect the eReader to Wi-Fi", UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center(line, tr("Connect the eReader to Wi-Fi"), UI_TEXT_TITLE, 1, BLACK);
         line.y += UI_TEXT_TITLE + 24;
-        ui_text_center(line, "The phone must be on the same network.", UI_TEXT, 0, BLACK);
+        ui_text_center(line, tr("The phone must be on the same network."), UI_TEXT, 0, BLACK);
     } else {
         ui_text_center((struct ui_rect){line.x, QR_TOP - UI_TEXT - 30, line.w, UI_TEXT},
-                       "Scan with the phone's camera", UI_TEXT, 0, BLACK);
+                       tr("Scan with the phone's camera"), UI_TEXT, 0, BLACK);
         char with_code[80], code[32];
         snprintf(with_code, sizeof with_code, "%s/#%s", url, rx.code); // le scan n'a rien à taper
         draw_qr(with_code, qr);
         line.y = QR_TOP + QR_SIZE + 30;
         ui_text_center(line, url + 7, UI_TEXT_TITLE, 1, BLACK); // sans « http:// »
         line.y += UI_TEXT_TITLE + 16;
-        snprintf(code, sizeof code, "Code %s", rx.code);
+        snprintf(code, sizeof code, tr("Code %s"), rx.code);
         ui_text_center(line, code, UI_TEXT_TITLE, 1, BLACK);
         line.y += UI_TEXT_TITLE + 20;
         ui_text_center((struct ui_rect){line.x, line.y, line.w, UI_TEXT_SMALL},
-                       "Same Wi-Fi as the eReader · keep this page open", UI_TEXT_SMALL, 0, BLACK);
+                       tr("Same Wi-Fi as the eReader · keep this page open"), UI_TEXT_SMALL, 0, BLACK);
     }
     draw_list();
 }
 
 void receive_screen(void) {
     if (server_start() < 0) {
-        ui_say("Could not start the transfer", 2000);
+        ui_say(tr("Could not start the transfer"), 2000);
         return;
     }
     address();

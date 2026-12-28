@@ -9,6 +9,7 @@
 
 #include "cJSON.h"
 #include "fetch.h"
+#include "lang.h"
 #include "library.h"
 #include "source.h"
 
@@ -209,9 +210,9 @@ static int feed(const struct series *s, const char *language, struct chapters *o
             snprintf(c->id, sizeof c->id, "%s", string(item, "id") ? string(item, "id") : "");
             c->number = number && *number ? atof(number) : -1;
             char name[100];
-            if (number) snprintf(name, sizeof name, "Chapter %s", number);
-            else if (volume) snprintf(name, sizeof name, "Volume %s", volume);
-            else snprintf(name, sizeof name, "Oneshot");
+            if (number) snprintf(name, sizeof name, tr("Chapter %s"), number);
+            else if (volume) snprintf(name, sizeof name, tr("Volume %s"), volume);
+            else snprintf(name, sizeof name, tr("Oneshot"));
             if (title && *title) snprintf(c->name, sizeof c->name, "%s: %.90s", name, title);
             else snprintf(c->name, sizeof c->name, "%s", name);
         }
@@ -232,7 +233,7 @@ static int md_chapters(const struct series *s, struct chapters *out) {
         return -1;
     }
     if (n == 0) {
-        source_fail("no chapter in French or English");
+        source_fail(tr("no chapter in French or English"));
         return -1;
     }
     return 0;
@@ -256,13 +257,13 @@ static int md_pages(const struct series *s, const struct chapter *c, struct page
     int count = cJSON_GetArraySize(files);
     if (!base || !hash || count == 0) {
         cJSON_Delete(root);
-        source_fail("this chapter has no page");
+        source_fail(tr("this chapter has no page"));
         return -1;
     }
     out->items = calloc(count, sizeof *out->items);
     if (!out->items) {
         cJSON_Delete(root);
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     cJSON_ArrayForEach(file, files) {
@@ -283,7 +284,7 @@ static int md_pages(const struct series *s, const struct chapter *c, struct page
 
 static int md_cover(const struct series *s, char *path, size_t size) {
     if (!s->cover[0]) {
-        source_fail("no cover");
+        source_fail(tr("no cover"));
         return -1;
     }
     cache_path(path, size, "covers", s->cover, ".jpg");

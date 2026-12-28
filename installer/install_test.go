@@ -42,13 +42,16 @@ func newReader(t *testing.T) *reader {
 	return readReader(drive)
 }
 
+// Un boot.sh entier : sa dernière ligne le dit.
+func bootScript(version string) string { return version + "\n# fin de boot.sh\n" }
+
 // Un paquet signé avec une clé d'essai.
 func pack(t *testing.T, version string, extra map[string]string) ([]byte, string) {
 	t.Helper()
 	files := map[string]string{
 		"info.json": `{"version":"` + version + `","notes":"• test"}`, "KoboRoot.tgz": "root " + version,
 		"version/version": version + "\n", "version/start.sh": version, "version/bin/home": version,
-		"base/boot.sh": version, "base/recovery/bootmenu": version,
+		"base/boot.sh": bootScript(version), "base/recovery/bootmenu": version,
 	}
 	for name, text := range extra {
 		files[name] = text
@@ -155,7 +158,7 @@ func TestFirstInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(t, r, map[string]string{
-		".adds/kobo-os/start.sh": "v1", ".adds/kobo-os/bin/home": "v1", ".adds/kobo-os/boot.sh": "v1",
+		".adds/kobo-os/start.sh": "v1", ".adds/kobo-os/bin/home": "v1", ".adds/kobo-os/boot.sh": bootScript("v1"),
 		".adds/kobo-os/recovery/bootmenu": "v1", ".adds/kobo-os/first-boot": "", ".adds/kobo-os/update/install-next": "-",
 		".kobo/KoboRoot.tgz": "root v1", "Books/mine.epub": "mine",
 	})
@@ -187,7 +190,7 @@ func TestUpdate(t *testing.T) {
 	}
 	want(t, r, map[string]string{
 		".adds/kobo-os/start.sh": "v1", ".adds/kobo-os/update/next/start.sh": "v2", ".adds/kobo-os/update/install-next": "",
-		".adds/kobo-os/boot.sh": "v2", ".adds/kobo-os/use-nickel": "-", ".adds/kobo-os/first-boot": "-",
+		".adds/kobo-os/boot.sh": bootScript("v2"), ".adds/kobo-os/use-nickel": "-", ".adds/kobo-os/first-boot": "-",
 		".adds/kobo-os/data/progress": "page 12",
 	})
 	if err := install(readReader(r.Path), open(t, "v3"), quiet); err != errBusy {
@@ -236,13 +239,35 @@ func TestRemove(t *testing.T) {
 	}
 }
 
+// Débranchée pendant qu'il était écrit, boot.sh est resté vide : tout est réinstallé, même avec une mise à jour en attente.
+func TestEmptyBootScript(t *testing.T) {
+	r := running(t)
+	put(t, r.inkcat("data/progress"), "page 12")
+	if err := install(r, open(t, "v2"), quiet); err != nil {
+		t.Fatal(err)
+	}
+	put(t, r.inkcat("boot.sh"), "")
+	if err := install(readReader(r.Path), open(t, "v3"), quiet); err != nil {
+		t.Fatal(err)
+	}
+	want(t, r, map[string]string{
+		".adds/kobo-os/start.sh": "v3", ".adds/kobo-os/boot.sh": bootScript("v3"), ".adds/kobo-os/first-boot": "",
+		".adds/kobo-os/update/install-next": "-", ".adds/kobo-os/data/progress": "page 12",
+	})
+}
+
 func TestSSH(t *testing.T) {
 	r := running(t)
 	put(t, r.kobo("ssh-disabled"), "To enable ssh:")
 	for _, on := range []bool{true, false, true} {
-		if err := useSSH(r, on); err != nil {
+		if err := useSSH(r, on, "my password"); err != nil {
 			t.Fatal(err)
 		}
+		password := "-"
+		if on {
+			password = "my password\n"
+		}
+		want(t, r, map[string]string{".kobo/ssh-password": password})
 		if exists(r.kobo("ssh-enabled")) != on || exists(r.kobo("ssh-disabled")) == on || readReader(r.Path).SSH != on {
 			t.Errorf("ssh should be %v", on)
 		}

@@ -7,6 +7,7 @@
 
 #include "display.h"
 #include "doc.h"
+#include "lang.h"
 #include "media.h"
 #include "media_bar.h"
 #include "media_screen.h"
@@ -165,7 +166,7 @@ static void draw_cover(struct ui_rect r, const struct book *b) {
     }
     ui_frame(r, 2, BLACK);
     ui_text_wrap(ui_inset(r, 24), b->title, UI_TEXT_SMALL, 1, 0, BLACK);
-    if (b->failed) ui_text(r.x + 24, r.y + r.h - 24 - UI_TEXT_SMALL, "Can't open", UI_TEXT_SMALL, 0, BLACK);
+    if (b->failed) ui_text(r.x + 24, r.y + r.h - 24 - UI_TEXT_SMALL, tr("Can't open"), UI_TEXT_SMALL, 0, BLACK);
 }
 
 static void draw_tile(int i) {
@@ -212,16 +213,16 @@ static int tiles(void) {
 
 static void draw_shelf(void) {
     ui_clear();
-    ui_title_bar_filter("Books", "Discover");
+    ui_title_bar_filter(tr("Books"), tr("Discover"));
     last = store_last();
     if (last) draw_continue();
     grid_top = last ? CONTINUE_TOP + CONTINUE_H + UI_GAP : UI_BAR_HEIGHT + UI_GAP;
     if (page >= pages()) page = pages() - 1;
     if (book_count == 0) {
         struct ui_rect r = {UI_MARGIN, grid_top + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
-        ui_text_center(r, "No books yet", UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center(r, tr("No books yet"), UI_TEXT_TITLE, 1, BLACK);
         r.y += 100, r.h = UI_TEXT;
-        ui_text_center(r, "Tap « Discover », or copy EPUB or PDF files here", UI_TEXT, 0, BLACK);
+        ui_text_center(r, tr("Tap « Discover », or copy EPUB or PDF files here"), UI_TEXT, 0, BLACK);
         return;
     }
     for (int i = 0; i < tiles(); i++) draw_tile(i);
@@ -249,13 +250,13 @@ static int load_covers(void) {
 
 // 0 si le livre a été lu, -1 s'il ne s'ouvre pas.
 static int open_book(struct book *b) {
-    ui_message("Opening…");
+    ui_message(tr("Opening…"));
     int opened = doc_open(b->path) == 0;
     ui_message_hide();
     if (!opened) {
         b->failed = 1;
         store_save();
-        ui_message("This book can't be opened (protected or damaged)");
+        ui_message(tr("This book can't be opened (protected or damaged)"));
         sleep_ms(2500);
         ui_message_hide();
         return -1;
@@ -290,7 +291,7 @@ int shelf_open(const char *path) {
 
 static void draw_page(const struct book *b) {
     ui_clear();
-    ui_title_bar("Books", NULL);
+    ui_title_bar(tr("Books"), NULL);
     draw_cover((struct ui_rect){UI_MARGIN, PAGE_TOP, COVER_W, COVER_H}, b);
     int x = UI_MARGIN + COVER_W + UI_GAP, width = screen.width - UI_MARGIN - x, y = PAGE_TOP;
     y += ui_text_wrap((struct ui_rect){x, y, width, 6 * UI_TEXT_TITLE * 4 / 3}, b->title, UI_TEXT_TITLE, 1, 6, BLACK) + UI_GAP / 2;
@@ -301,7 +302,7 @@ static void draw_page(const struct book *b) {
         ui_gauge(x, y, width, b->percent / 100.0);
         ui_text(x, y + UI_GAUGE_HEIGHT + 20, text, UI_TEXT_SMALL, 0, BLACK);
     }
-    media_bar(PAGE_BAR, b->last_read ? "Continue" : "Read");
+    media_bar(PAGE_BAR, b->last_read ? tr("Continue") : tr("Read"));
 }
 
 // read : lire tout de suite (« Continue reading »), puis montrer la page.
@@ -309,7 +310,7 @@ static void book_screen(struct book *b, int read) {
     if (read) {
         open_book(b);
     } else if (!b->known) {
-        ui_message("Opening…");
+        ui_message(tr("Opening…"));
         prepare(b);
         store_save();
         ui_message_hide();
@@ -328,7 +329,7 @@ static void book_screen(struct book *b, int read) {
             ui_show_open();
         } else if (button == MEDIA_BAR_CLOUD) {
             media_save_file(MEDIA_BOOK, b->path, b->title, b->author);
-        } else if (button == MEDIA_BAR_DELETE && ui_confirm("Delete this book, its highlights and its notes?", "Delete", "Keep")) {
+        } else if (button == MEDIA_BAR_DELETE && ui_confirm(tr("Delete this book, its highlights and its notes?"), tr("Delete"), tr("Keep"))) {
             store_delete(b);
             return;
         }
@@ -349,7 +350,7 @@ void shelf_screen(void) {
     sort_books();
     draw_shelf();
     ui_show_open(); // le premier écran de l'app : avec un flash
-    struct ui_filter sort = {"Sort", {"Recent", "Title", "Author", NULL}, settings.sort};
+    struct ui_filter sort = {tr("Sort"), {tr("Recent"), tr("Title"), tr("Author"), NULL}, settings.sort};
     for (;;) {
         struct ui_event e;
         int type = ui_wait(&e, load_covers() ? 0 : downloading ? 3000 : -1);

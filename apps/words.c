@@ -10,6 +10,7 @@
 #include <time.h>
 
 #include "ui.h"
+#include "lang.h"
 #include "words.h"
 
 enum { LEARNING, KNOWN, TABS };
@@ -68,7 +69,7 @@ static void draw_card(const struct word *w, const char *title, int revealed, con
     if (w->sentence[0]) y += ui_text_wrap((struct ui_rect){UI_MARGIN, y, width, 5 * UI_TEXT * 4 / 3}, w->sentence, UI_TEXT, 0, 5, BLACK) + UI_GAP / 2;
     if (w->book[0]) ui_text_fit(UI_MARGIN, y, width, w->book, UI_TEXT_SMALL, 0, BLACK);
     if (!revealed) {
-        ui_button((struct ui_rect){UI_MARGIN, BUTTONS_TOP, width, UI_BUTTON_HEIGHT}, "Show", UI_FILLED);
+        ui_button((struct ui_rect){UI_MARGIN, BUTTONS_TOP, width, UI_BUTTON_HEIGHT}, tr("Show"), UI_FILLED);
         return;
     }
     ui_fill((struct ui_rect){UI_MARGIN, 960, width, UI_HAIRLINE}, BLACK);
@@ -109,8 +110,8 @@ static void review(void) {
     }
     for (int i = 0; i < count; i++) {
         char title[32];
-        snprintf(title, sizeof title, "%d of %d", i + 1, count);
-        int choice = card(&words[shown[i]], title, 1, "Again", "I know it");
+        snprintf(title, sizeof title, tr("%d of %d"), i + 1, count);
+        int choice = card(&words[shown[i]], title, 1, tr("Again"), tr("I know it"));
         if (choice == CARD_BACK) return;
         if (choice == CARD_RIGHT) set_known(&words[shown[i]], 1);
     }
@@ -126,19 +127,19 @@ static int pages(void) {
 
 static void draw_list(void) {
     char names[TABS][32];
-    snprintf(names[KNOWN], sizeof names[KNOWN], "Known (%d)", select_words(1));
-    snprintf(names[LEARNING], sizeof names[LEARNING], "To learn (%d)", select_words(0));
+    snprintf(names[KNOWN], sizeof names[KNOWN], tr("Known (%d)"), select_words(1));
+    snprintf(names[LEARNING], sizeof names[LEARNING], tr("To learn (%d)"), select_words(0));
     int learning = shown_count;
     select_words(tab == KNOWN);
     if (page >= pages()) page = pages() - 1;
     ui_clear();
-    ui_title_bar("Words", learning ? "Review" : NULL);
+    ui_title_bar(tr("Words"), learning ? tr("Review") : NULL);
     for (int i = 0; i < TABS; i++) ui_option(half(TAB_RECT, i), names[i], i == tab);
     if (!shown_count) {
         struct ui_rect r = {UI_MARGIN, LIST_TOP + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
-        ui_text_center(r, tab == KNOWN ? "No known word yet" : "No word to learn", UI_TEXT_TITLE, 1, BLACK);
+        ui_text_center(r, tab == KNOWN ? tr("No known word yet") : tr("No word to learn"), UI_TEXT_TITLE, 1, BLACK);
         r.y += 100, r.h = UI_TEXT;
-        ui_text_center(r, "Hold a word in an English book to look it up", UI_TEXT, 0, BLACK);
+        ui_text_center(r, tr("Hold a word in an English book to look it up"), UI_TEXT, 0, BLACK);
         return;
     }
     for (int row = 0; row < ROWS && page * ROWS + row < shown_count; row++) {
@@ -185,7 +186,7 @@ int main(void) {
         for (int row = 0; !hit && row < ROWS && page * ROWS + row < shown_count; row++) {
             if (!ui_inside(row_rect(row), e.x, e.y)) continue;
             struct word *w = &words[shown[page * ROWS + row]];
-            int choice = card(w, "Words", 0, "To learn", "I know it");
+            int choice = card(w, tr("Words"), 0, tr("To learn"), tr("I know it"));
             if (choice != CARD_BACK) set_known(w, choice == CARD_RIGHT);
             show_list();
             break;

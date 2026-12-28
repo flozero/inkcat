@@ -9,6 +9,7 @@
 #include "downloads.h"
 #include "draw.h"
 #include "grid.h"
+#include "lang.h"
 #include "library.h"
 #include "storage.h"
 #include "timing.h"
@@ -53,7 +54,7 @@ static struct ui_rect view_rect(int v) {
     struct ui_rect r = {UI_BACK_WIDTH + UI_GAP / 2, UI_STATUS_HEIGHT + UI_GAP / 2, 0, VIEW_H};
     for (int i = 0; i <= v; i++) {
         r.x += r.w;
-        r.w = ui_text_width(view_names[i], UI_TEXT, 1) + 2 * UI_GAP;
+        r.w = ui_text_width(tr(view_names[i]), UI_TEXT, 1) + 2 * UI_GAP;
     }
     return r;
 }
@@ -82,7 +83,7 @@ static void load_view(void) {
         printf("sur la liseuse : %d séries (%ld ms)\n", shelf_count, now_ms() - start);
         fflush(stdout);
     } else if (view == VIEW_CLOUD) {
-        ui_message("Loading…");
+        ui_message(tr("Loading…"));
         if (suwayomi_cloud(&cloud) < 0) cloud.count = -1; // rien à montrer
         ui_message_hide();
         snprintf(cloud_error, sizeof cloud_error, "%.199s", source_error);
@@ -104,10 +105,10 @@ static void draw_cloud_state(int y) {
     char used[32], max[32], waiting[60] = "", text[400];
     storage_text(cloud.bytes, used, sizeof used);
     storage_text(cloud.max_bytes, max, sizeof max);
-    if (cloud.waiting) snprintf(waiting, sizeof waiting, " · %d chapter%s still to save", cloud.waiting, cloud.waiting > 1 ? "s" : "");
-    if (cloud.old) snprintf(text, sizeof text, "Last known list (%s)", cloud_error);
-    else if (cloud.bytes >= cloud.max_bytes) snprintf(text, sizeof text, "Full (%s): remove a series to save new chapters", max);
-    else snprintf(text, sizeof text, "%s of %s%s", used, max, waiting);
+    if (cloud.waiting) snprintf(waiting, sizeof waiting, tr_count(cloud.waiting, " · %d chapter still to save", " · %d chapters still to save"), cloud.waiting);
+    if (cloud.old) snprintf(text, sizeof text, tr("Last known list (%s)"), cloud_error);
+    else if (cloud.bytes >= cloud.max_bytes) snprintf(text, sizeof text, tr("Full (%s): remove a series to save new chapters"), max);
+    else snprintf(text, sizeof text, tr("%s of %s%s"), used, max, waiting);
     int width = screen.width - 2 * UI_MARGIN;
     ui_gauge(UI_MARGIN, y, width, cloud.max_bytes > 0 ? (double)cloud.bytes / cloud.max_bytes : 0);
     ui_text_fit(UI_MARGIN, y + UI_GAUGE_HEIGHT + 20, width, text, UI_TEXT_SMALL, 0, BLACK);
@@ -119,15 +120,15 @@ static void draw_empty(int top) {
                                        "Save chapters here from the page of a series"};
     int failed = view == VIEW_CLOUD && cloud.count < 0;
     struct ui_rect r = {UI_MARGIN, top + 200, screen.width - 2 * UI_MARGIN, UI_TEXT_TITLE};
-    ui_text_center(r, failed ? "Can't reach the cloud" : titles[view], UI_TEXT_TITLE, 1, BLACK);
+    ui_text_center(r, failed ? tr("Can't reach the cloud") : tr(titles[view]), UI_TEXT_TITLE, 1, BLACK);
     r.y += 100, r.h = UI_TEXT;
-    ui_text_center(r, failed ? cloud_error : hints[view], UI_TEXT, 0, BLACK);
+    ui_text_center(r, failed ? cloud_error : tr(hints[view]), UI_TEXT, 0, BLACK);
 }
 
 static void draw_shelf(void) {
     ui_clear();
-    ui_title_bar("", "Discover");
-    for (int v = 0; v < VIEWS; v++) ui_option(view_rect(v), view_names[v], v == view);
+    ui_title_bar("", tr("Discover"));
+    for (int v = 0; v < VIEWS; v++) ui_option(view_rect(v), tr(view_names[v]), v == view);
     last = view == VIEW_LIBRARY ? library_last() : NULL;
     if (last) draw_continue();
     if (view == VIEW_LIBRARY) shelf_count = library_list(shelf, SHELF_MAX);
@@ -217,13 +218,13 @@ void library_screen(void) {
 // ---------------------------------------------------------------------------
 
 static void source_subtitle(const struct source *src, char *out, size_t size) {
-    if (src == &source_local) snprintf(out, size, "The Mangas folder");
+    if (src == &source_local) snprintf(out, size, tr("The Mangas folder"));
     else if (src == &source_mangadex) {
         snprintf(out, size, "mangadex.org · chapters in %s", strcmp(settings.language, "en") ? "French" : "English");
     } else {
         char shown[400];
         suwayomi_shown(shown, sizeof shown);
-        snprintf(out, size, "Your server · %s", shown);
+        snprintf(out, size, tr("Your server · %s"), shown);
     }
 }
 
@@ -235,12 +236,12 @@ static struct ui_rect browse_row(int i) {
 
 static void draw_browse(void) {
     ui_clear();
-    ui_title_bar("Discover", NULL);
-    ui_row(browse_row(0), "Genres", "Popular manhwa");
+    ui_title_bar(tr("Discover"), NULL);
+    ui_row(browse_row(0), tr("Genres"), tr("Popular manhwa"));
     for (int i = 0; i < SOURCES; i++) {
         char subtitle[400];
         source_subtitle(sources[i], subtitle, sizeof subtitle);
-        ui_row(browse_row(i + 1), sources[i]->name, subtitle);
+        ui_row(browse_row(i + 1), tr(sources[i]->name), subtitle);
     }
 }
 
@@ -251,7 +252,7 @@ static int discover_source; // 0 : MangaDex, puis celles du serveur
 
 static void load_discover_sources(void) {
     if (discover_count || !wifi_connected()) return;
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     discover_count = suwayomi_genre_sources(discover_sources, UI_FILTER_OPTIONS - 1);
     ui_message_hide();
     if (discover_count < 0) discover_count = 0; // pas de serveur : MangaDex seul
@@ -278,9 +279,9 @@ static void draw_discover_tabs(void) {
 
 static void draw_discover(void) {
     ui_clear();
-    ui_title_bar("Genres", NULL);
+    ui_title_bar(tr("Genres"), NULL);
     draw_discover_tabs();
-    for (int i = 0; i < GENRES; i++) ui_button(genre_rect(i), genres[i].name, UI_PLAIN);
+    for (int i = 0; i < GENRES; i++) ui_button(genre_rect(i), tr(genres[i].name), UI_PLAIN);
 }
 
 static const struct source *discover_use(int i) {
@@ -364,11 +365,11 @@ static struct {
 static int filters(struct ui_filter *groups) {
     int n = 0;
     if (b.src->lists[0]) {
-        groups[n] = (struct ui_filter){"List", {b.src->lists[0], b.src->lists[1]}, b.list};
+        groups[n] = (struct ui_filter){tr("List"), {tr(b.src->lists[0]), tr(b.src->lists[1])}, b.list};
         n++;
     }
     if (mangadex_using()) { // Genres
-        groups[n] = (struct ui_filter){"Source", {"MangaDex"}, discover_source};
+        groups[n] = (struct ui_filter){tr("Source"), {"MangaDex"}, discover_source};
         for (int i = 0; i < discover_count; i++) groups[n].options[i + 1] = discover_sources[i].name;
         n++;
     }
@@ -380,7 +381,7 @@ static int filters(struct ui_filter *groups) {
 }
 
 static void load_results(void) {
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     long start = now_ms();
     b.count = b.src->search(b.list, b.query, b.page, b.results, GRID_PAGE, &b.more);
     printf("%s, page %d : %d résultats (%ld ms)\n", b.src->name, b.page + 1, b.count, now_ms() - start);
@@ -397,20 +398,20 @@ static void draw_source(void) {
         snprintf(title, sizeof title, "%s · %s", mangadex_using()->name,
                  b.src == &source_suwayomi ? suwayomi_using() : b.src->name);
     } else if (b.src == &source_suwayomi) snprintf(title, sizeof title, "%s", suwayomi_using());
-    else snprintf(title, sizeof title, "%s", b.src->name);
-    if (filters(groups)) ui_title_bar_filter(title, "Search");
-    else ui_title_bar(title, "Search");
+    else snprintf(title, sizeof title, "%s", tr(b.src->name));
+    if (filters(groups)) ui_title_bar_filter(title, tr("Search"));
+    else ui_title_bar(title, tr("Search"));
     struct grid *g = &b.grid;
     memset(g, 0, sizeof *g);
     g->top = UI_BAR_HEIGHT + UI_GAP;
     if (b.count <= 0) {
         struct ui_rect r = {UI_MARGIN, g->top + 160, screen.width - 2 * UI_MARGIN, 400};
         char text[400];
-        if (b.count < 0) snprintf(text, sizeof text, "Could not load: %s", source_error);
-        else if (b.src == &source_local) snprintf(text, sizeof text, "Nothing here. Put series in the Mangas folder: Mangas/Series/Chapter/ (images) or Mangas/Series/Chapter.cbz");
-        else snprintf(text, sizeof text, "No results");
+        if (b.count < 0) snprintf(text, sizeof text, tr("Could not load: %s"), source_error);
+        else if (b.src == &source_local) snprintf(text, sizeof text, tr("Nothing here. Put series in the Mangas folder: Mangas/Series/Chapter/ (images) or Mangas/Series/Chapter.cbz"));
+        else snprintf(text, sizeof text, tr("No results"));
         ui_text_wrap(r, text, UI_TEXT, 0, 0, BLACK);
-        if (b.count < 0) ui_button((struct ui_rect){UI_MARGIN, r.y + r.h + UI_GAP, 400, UI_BUTTON_HEIGHT}, "Retry", UI_PLAIN);
+        if (b.count < 0) ui_button((struct ui_rect){UI_MARGIN, r.y + r.h + UI_GAP, 400, UI_BUTTON_HEIGHT}, tr("Retry"), UI_PLAIN);
         return;
     }
     for (int i = 0; i < b.count; i++) {
@@ -448,7 +449,7 @@ void source_screen(const struct source *src) {
             } else if (hit == UI_ACTION) {
                 char query[200];
                 snprintf(query, sizeof query, "%s", b.query);
-                if (ui_keyboard("Search a title", query, sizeof query) && query[0]) {
+                if (ui_keyboard(tr("Search a title"), query, sizeof query) && query[0]) {
                     snprintf(b.query, sizeof b.query, "%s", query);
                     b.page = 0;
                     reload = 1;
@@ -509,7 +510,7 @@ static void draw_search(void) {
     int cx = r.x + UI_PAD, cy = r.y + r.h / 2 - 4;
     ui_circle(cx, cy, 14, UI_STROKE, BLACK);
     ui_line(cx + 11, cy + 11, cx + 22, cy + 22, UI_STROKE, BLACK);
-    ui_text(cx + 48, r.y + (r.h - UI_TEXT) / 2, "Search all sources", UI_TEXT, 0, BLACK);
+    ui_text(cx + 48, r.y + (r.h - UI_TEXT) / 2, tr("Search all sources"), UI_TEXT, 0, BLACK);
     ui_pressable(r, UI_RADIUS);
 }
 
@@ -523,7 +524,7 @@ static struct ui_rect remote_retry(void) {
 }
 
 static void load_remote(void) {
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     long start = now_ms();
     remote_count = suwayomi_sources(remote, REMOTE_MAX);
     printf("Suwayomi : %d sources (%ld ms)\n", remote_count, now_ms() - start);
@@ -538,10 +539,10 @@ static void draw_remote(void) {
     if (remote_count <= 0) {
         char text[400];
         if (remote_count < 0) snprintf(text, sizeof text, "%s", source_error);
-        else snprintf(text, sizeof text, "No source on the server: add sources to the server");
+        else snprintf(text, sizeof text, tr("No source on the server: add sources to the server"));
         ui_text_wrap((struct ui_rect){UI_MARGIN, REMOTE_TOP + 120, screen.width - 2 * UI_MARGIN, 200}, text, UI_TEXT,
                      0, 0, BLACK);
-        ui_button(remote_retry(), "Retry", UI_PLAIN);
+        ui_button(remote_retry(), tr("Retry"), UI_PLAIN);
         return;
     }
     draw_search();
@@ -550,7 +551,7 @@ static void draw_remote(void) {
         if (i >= remote_count) break;
         char subtitle[200];
         snprintf(subtitle, sizeof subtitle, "%s%s%s%s", remote[i].language, remote[i].nsfw ? " · 18+" : "",
-                 remote[i].broken[0] ? " · Broken: " : "", remote[i].broken);
+                 remote[i].broken[0] ? tr(" · Broken: ") : "", remote[i].broken);
         ui_row(remote_row(row), remote[i].name, subtitle);
     }
     ui_pager(remote_page, remote_pages(), 0);
@@ -573,7 +574,7 @@ void suwayomi_screen(void) {
             if (ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
             if (remote_count > 0 && ui_inside(search_rect(), e.x, e.y)) {
                 static char query[200];
-                if (ui_keyboard("Search all sources", query, sizeof query) && query[0]) {
+                if (ui_keyboard(tr("Search all sources"), query, sizeof query) && query[0]) {
                     global_search_screen(remote, remote_count, query);
                 }
                 redraw = 1;

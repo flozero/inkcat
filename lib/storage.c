@@ -1,5 +1,6 @@
 #define _GNU_SOURCE // nftw
 #include "storage.h"
+#include "lang.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -29,8 +30,8 @@ long long storage_folder_size(const char *path) {
 }
 
 void storage_text(long long bytes, char *out, int size) {
-    if (bytes < 1024) snprintf(out, size, "%lld B", bytes);
-    else if (bytes < 1024 * 1024) snprintf(out, size, "%.0f KB", bytes / 1024.0);
-    else if (bytes < 1024LL * 1024 * 1024) snprintf(out, size, "%.1f MB", bytes / (1024.0 * 1024));
-    else snprintf(out, size, "%.1f GB", bytes / (1024.0 * 1024 * 1024));
+    if (bytes < 1024) snprintf(out, size, tr("%lld B"), bytes);
+    else if (bytes < 1024 * 1024) snprintf(out, size, tr("%.0f KB"), bytes / 1024.0);
+    else if (bytes < 1024LL * 1024 * 1024) snprintf(out, size, tr("%.1f MB"), bytes / (1024.0 * 1024));
+    else snprintf(out, size, tr("%.1f GB"), bytes / (1024.0 * 1024 * 1024));
 }

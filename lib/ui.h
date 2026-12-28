@@ -236,7 +236,7 @@ struct ui_filter {
 };
 int ui_filter_menu(struct ui_filter *groups, int count);
 
-// Le clavier QWERTY (ui_keyboard.c), en bas de l'écran, avec la question prompt et le texte à modifier.
+// Le clavier, QWERTY ou AZERTY selon la langue (ui_keyboard.c), en bas de l'écran, avec la question prompt et le texte à modifier.
 // text : le texte de départ, remplacé par ce qui est tapé (size octets au plus).
 // 1 si validé (OK), 0 si annulé. L'écran sous le clavier est remis comme avant.
 int ui_keyboard(const char *prompt, char *text, size_t size);

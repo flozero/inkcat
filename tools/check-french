@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+# Vérifie l'interface en français : chaque texte du code dans tr("…"), tr_count(…) ou fail("…") est dans lib/french.c, chaque
+# ligne de la table sert encore, et les %… sont les mêmes des deux côtés. Rien à dire : tout va bien.
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEXT = r'"((?:[^"\\]|\\.)*)"'
+
+
+def formats(text):
+    """Les %… d'un texte, dans l'ordre des arguments (« %2$d » : le deuxième)."""
+    found = re.findall(r"%(?:(\d+)\$)?([-0-9.]*(?:l|ll|z)?[a-zA-Z%])", text)
+    if any(position for position, _ in found):
+        found.sort(key=lambda f: int(f[0] or 0))
+    return [kind for _, kind in found]
+
+
+table = re.findall(r"^    \{" + TEXT + r",\s*" + TEXT + r"\},", (ROOT / "lib/french.c").read_text(), flags=re.M)
+known = {english for english, _ in table}
+code = "\n".join(p.read_text() for folder in ("apps", "lib") for p in sorted((ROOT / folder).rglob("*.c")) if p.name != "french.c")
+used = set(re.findall(TEXT, code))
+asked = set(re.findall(r"\b(?:tr|fail)\(" + TEXT, code))
+for one, many in re.findall(r"\btr_count\([^,]+,\s*" + TEXT + r",\s*" + TEXT, code):
+    asked |= {one, many}
+
+problems = [f"pas de traduction : {t}" for t in sorted(asked - known)]
+problems += [f"ne sert plus : {t}" for t in sorted(known - used)]
+problems += [f"deux fois : {t}" for t in sorted(known) if sum(english == t for english, _ in table) > 1]
+problems += [f"pas les mêmes % : {e} → {f}" for e, f in table if formats(e) != formats(f)]
+print("\n".join(problems) or f"{len(table)} textes en français, tout va bien")
+sys.exit(1 if problems else 0)

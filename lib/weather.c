@@ -7,6 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "lang.h"
 #include "settings.h"
 #include "timing.h"
 #include "weather_icons.h"
@@ -48,8 +49,8 @@ char *weather_age(char *out, size_t size, time_t updated) {
     long age = (long)(time(NULL) - updated);
     out[0] = 0;
     if (!updated || age < 3600) return out;
-    if (age < 2 * 86400) snprintf(out, size, "%ld h ago", age / 3600);
-    else snprintf(out, size, "%ld d ago", age / 86400);
+    if (age < 2 * 86400) snprintf(out, size, tr("%ld h ago"), age / 3600);
+    else snprintf(out, size, tr("%ld d ago"), age / 86400);
     return out;
 }
 
@@ -158,17 +159,17 @@ int weather_refresh_wait(int ms) {
 
 int weather_choose_city(struct place *p) {
     char name[96] = "";
-    if (!ui_keyboard("City", name, sizeof name) || !name[0]) return -1;
-    ui_message("Searching…");
+    if (!ui_keyboard(tr("City"), name, sizeof name) || !name[0]) return -1;
+    ui_message(tr("Searching…"));
     struct place results[8];
     int count = place_search(name, results, 8);
     ui_message_hide();
     if (count <= 0) {
-        ui_say(count < 0 ? "No connection" : "No city found", 1500);
+        ui_say(count < 0 ? tr("No connection") : tr("No city found"), 1500);
         return -1;
     }
     ui_clear();
-    ui_title_bar("Choose a city", NULL);
+    ui_title_bar(tr("Choose a city"), NULL);
     struct ui_rect rows[8];
     for (int i = 0; i < count; i++) {
         rows[i] = (struct ui_rect){UI_MARGIN, UI_BAR_HEIGHT + UI_GAP + i * UI_ROW_HEIGHT, screen.width - 2 * UI_MARGIN,

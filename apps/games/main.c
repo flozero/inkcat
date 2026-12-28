@@ -11,6 +11,7 @@
 
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 #include "timing.h"
 
 struct game {
@@ -94,15 +95,15 @@ static void draw_card(int i) {
     ui_fill(ui_inset(r, -4), WHITE);
     ui_frame_round(r, UI_RADIUS, UI_STROKE, BLACK);
     games[i].picture(r.x + r.w / 2, r.y + 94);
-    ui_text_center((struct ui_rect){r.x, r.y + 176, r.w, UI_TEXT_TITLE}, games[i].name, UI_TEXT_TITLE, 1, BLACK);
-    ui_text_wrap((struct ui_rect){r.x + UI_PAD / 2 + 8, r.y + 234, r.w - UI_PAD - 16, 84}, games[i].howto,
+    ui_text_center((struct ui_rect){r.x, r.y + 176, r.w, UI_TEXT_TITLE}, tr(games[i].name), UI_TEXT_TITLE, 1, BLACK);
+    ui_text_wrap((struct ui_rect){r.x + UI_PAD / 2 + 8, r.y + 234, r.w - UI_PAD - 16, 84}, tr(games[i].howto),
                  UI_TEXT_SMALL, 0, 2, BLACK);
     ui_pressable(r, UI_RADIUS);
 }
 
 static void draw_menu(void) {
     ui_clear();
-    ui_title_bar("Games", NULL);
+    ui_title_bar(tr("Games"), NULL);
     for (int i = 0; i < GAMES; i++) draw_card(i);
 }
 

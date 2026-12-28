@@ -17,6 +17,7 @@
 #include "cJSON.h"
 #include "download_status.h"
 #include "json_file.h"
+#include "lang.h"
 #include "net.h"
 #include "paths.h"
 #include "server.h"
@@ -57,7 +58,7 @@ static struct download_status running; // ce que fait le programme en fond (chap
 static int fail(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    vsnprintf(media_error, sizeof media_error, format, args);
+    vsnprintf(media_error, sizeof media_error, tr(format), args);
     va_end(args);
     return -1;
 }
@@ -198,7 +199,7 @@ static int server(char *base, size_t base_size, char *auth, size_t auth_size) {
 }
 
 static int check(int result, const struct net_response *response) {
-    if (result < 0) return fail("%s", wifi_offline() ? "No wifi" : net_error());
+    if (result < 0) return fail("%s", wifi_offline() ? tr("No wifi") : net_error());
     if (response->status == 200) return 0;
     if (response->status == 401) return fail("Wrong server password");
     if (response->status == 413) return fail("Too big for the cloud (over 100 MB)");
@@ -633,10 +634,10 @@ void media_save_file(int kind, const char *path, const char *title, const char *
         if (!strcmp(device.items[i].path, path)) e = device.items[i];
     }
     if (e.m.key[0] && strcmp(e.m.source, "upload")) {
-        ui_message("Asking the cloud…");
+        ui_message(tr("Asking the cloud…"));
         int result = save_from_source(kind, &e.m);
         ui_message_hide();
-        ui_say(result < 0 ? media_error : result ? "Already in the cloud" : "The cloud will save it", 2000);
+        ui_say(result < 0 ? media_error : result ? tr("Already in the cloud") : tr("The cloud will save it"), 2000);
         return;
     }
     snprintf(e.m.source, sizeof e.m.source, "upload");
@@ -644,5 +645,5 @@ void media_save_file(int kind, const char *path, const char *title, const char *
     snprintf(e.m.title, sizeof e.m.title, "%s", title);
     snprintf(e.m.author, sizeof e.m.author, "%s", author);
     add_job(kind, &e.m, path);
-    ui_say(wifi_offline() ? "It will be sent when wifi is back" : "Sending it to the cloud", 2000);
+    ui_say(wifi_offline() ? tr("It will be sent when wifi is back") : tr("Sending it to the cloud"), 2000);
 }

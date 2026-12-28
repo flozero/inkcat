@@ -21,7 +21,7 @@ wifi_up() {
     done
     if ! pidof wmt_launcher > /dev/null; then
         /usr/bin/wmt_loader > /dev/null 2>&1
-        /usr/bin/wmt_launcher -p /lib/firmware > /dev/null 2>&1 &
+        (cd / && exec /usr/bin/wmt_launcher -p /lib/firmware) > /dev/null 2>&1 &
         sleep 1
     fi
     # Allumer la puce, comme Nickel et le enable-wifi.sh de KOReader : le test LPBK coupé (« 7 9 0 »), 1 s,

@@ -11,6 +11,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include "lang.h"
 #include "net.h"
 #include "paths.h"
 #include "timing.h"
@@ -39,17 +40,17 @@ static void be_gentle(const char *url) {
 
 // Un code HTTP qui n'est pas 200, en français.
 static void http_fail(int status) {
-    if (status == 401 || status == 403) source_fail("access denied (user or password?)");
-    else if (status == 404) source_fail("not found on the server");
-    else if (status == 429) source_fail("too many requests: try again in a minute");
-    else if (status >= 500) source_fail("server error (%d)", status);
-    else source_fail("unexpected server response (code %d)", status);
+    if (status == 401 || status == 403) source_fail(tr("access denied (user or password?)"));
+    else if (status == 404) source_fail(tr("not found on the server"));
+    else if (status == 429) source_fail(tr("too many requests: try again in a minute"));
+    else if (status >= 500) source_fail(tr("server error (%d)"), status);
+    else source_fail(tr("unexpected server response (code %d)"), status);
 }
 
 // Sans wifi : l'erreur tout de suite, pas après l'attente du DNS.
 static int offline(void) {
     if (!wifi_offline()) return 0;
-    source_fail("no wifi");
+    source_fail(tr("no wifi"));
     return 1;
 }
 
@@ -65,7 +66,7 @@ static int request_json(const char *url, const char *auth, const char *body, cJS
     int result = body ? net_request("POST", url, "Content-Type: application/json\r\n", body, MAX_JSON, &r)
                       : net_get(url, MAX_JSON, &r);
     net_set_header(NULL);
-    if (result < 0) source_fail("no connection: %s", net_error());
+    if (result < 0) source_fail(tr("no connection: %s"), net_error());
     pthread_mutex_unlock(&net_lock);
     printf("%s %s : %d, %zu octets, %ld ms\n", body ? "POST" : "GET", url, r.status, r.size, now_ms() - start);
     fflush(stdout);
@@ -76,7 +77,7 @@ static int request_json(const char *url, const char *auth, const char *body, cJS
     if (result == 0) {
         *out = cJSON_Parse(r.body);
         if (!*out) {
-            source_fail("unreadable response");
+            source_fail(tr("unreadable response"));
             result = -1;
         }
     }
@@ -99,7 +100,7 @@ int web_file(const char *url, const char *auth, const char *path) {
     net_set_header(auth);
     int status = net_get_file(url, path, MAX_IMAGE);
     net_set_header(NULL);
-    if (status < 0) source_fail("no connection: %s", net_error());
+    if (status < 0) source_fail(tr("no connection: %s"), net_error());
     pthread_mutex_unlock(&net_lock);
     if (status < 0) return -1;
     if (status != 200) {

@@ -7,6 +7,7 @@
 
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 
 void port_show_flash(void) {
     struct ui_rect r = PORT_SCREEN;
@@ -49,9 +50,9 @@ int pass_screen(const char *title, const char *line) {
     int h = ui_text_wrap(text, title, 80, 1, 3, BLACK);
     if (line) ui_text_wrap((struct ui_rect){text.x, text.y + h + UI_GAP, text.w, 200}, line, UI_TEXT, 0, 4, BLACK);
     struct ui_rect start = {screen.width / 2 - 260, 1200, 520, 140};
-    ui_button(start, "Start", UI_FILLED);
+    ui_button(start, tr("Start"), UI_FILLED);
     port_show_flash(); // rien ne reste de l'écran d'avant (la flotte, le mot de l'autre)
-    static const char *const labels[] = {"Start"};
+    const char *const labels[] = {tr("Start")};
     return wait_buttons(&start, labels, 1) < 0;
 }
 
@@ -67,7 +68,7 @@ int end_screen(const char *title, const char *line1, const char *line2, void (*e
         {screen.width / 2 + UI_GAP / 2, 1400, (screen.width - 2 * UI_MARGIN - UI_GAP) / 2, 140},
     };
     if (extra) extra((struct ui_rect){UI_MARGIN, 560, screen.width - 2 * UI_MARGIN, 780});
-    static const char *const labels[] = {"Play again", "Menu"};
+    const char *const labels[] = {tr("Play again"), tr("Menu")};
     ui_button(buttons[0], labels[0], UI_FILLED);
     ui_button(buttons[1], labels[1], UI_PLAIN);
     port_show_flash(); // la fin d'une manche : au propre

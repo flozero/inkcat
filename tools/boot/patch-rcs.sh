@@ -2,7 +2,7 @@
 # Change le rcS d'origine de Kobo (sur l'entrée) en celui de kobo-os (sur la sortie) :
 #   - les mises à jour de Kobo (Kobo.tgz, KoboRoot.tgz) ne s'installent plus, sauf avec le drapeau allow-kobo-update ;
 #   - l'animation de Kobo (on-animator.sh) et Nickel (hindenburg + nickel) ne sont lancés qu'avec le drapeau
-#     use-nickel (ou sans boot.sh) ; sinon boot.sh démarre kobo-os ;
+#     use-nickel (ou sans boot.sh, ou s'il n'est pas entier) ; sinon boot.sh démarre kobo-os ;
 #   - plus jamais l'écran « remise à zéro » au démarrage (un toucher sur son bouton efface toute la liseuse) : une mémoire abîmée ou une demande de pickel sont notées dans
 #     /tmp/kobo-os-reset-reasons et le démarrage continue ; ssh reste joignable pour réparer.
 # Tout le reste de rcS est gardé tel quel. Rend 1 (et rien sur la sortie) si une ligne attendue manque :
@@ -18,7 +18,8 @@ awk '
     print "KOBO_OS=/mnt/onboard/.adds/kobo-os"
     print "[ -e $KOBO_OS/boot.sh ] && [ ! -e $KOBO_OS/allow-kobo-update ] && CAN_UPGRADE=0"
     print "KOBO_OS_BOOT=0"
-    print "[ -e $KOBO_OS/boot.sh ] && [ ! -e $KOBO_OS/use-nickel ] && KOBO_OS_BOOT=1"
+    print "# boot.sh vide ou coupé (débranchée pendant la copie) : Nickel, plutôt qu’un écran blanc."
+    print "tail -n 1 $KOBO_OS/boot.sh 2> /dev/null | grep -q \"^# fin de boot.sh\" && sh -n $KOBO_OS/boot.sh && [ ! -e $KOBO_OS/use-nickel ] && KOBO_OS_BOOT=1"
     found["upgrade"]++
     next
 }
@@ -44,7 +45,7 @@ awk '
 }
 /^\/usr\/local\/Kobo\/hindenburg &$/ {
     print "if [ $KOBO_OS_BOOT == 1 ]; then"
-    print "\tsh $KOBO_OS/boot.sh &"
+    print "\tcp $KOBO_OS/boot.sh /tmp/kobo-os-boot.sh && sh /tmp/kobo-os-boot.sh &"
     print "else"
     print "\t" $0
     found["hindenburg"]++

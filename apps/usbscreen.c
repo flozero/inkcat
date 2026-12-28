@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "input.h"
+#include "lang.h"
 #include "touch.h"
 #include "ui.h"
 
@@ -27,14 +28,15 @@ static void center(int y, const char *text, int size, int bold) {
 static void draw(int leaving) {
     struct ui_rect button = button_rect();
     ui_clear();
-    center(TOP, "Connected to a computer", TITLE_SIZE, 1);
+    center(TOP, tr("Connected to a computer"), TITLE_SIZE, 1);
     if (leaving) {
-        center(TOP + 140, "Waiting for the computer to finish writing...", UI_TEXT, 0);
+        center(TOP + 140, tr("Waiting for the computer to finish writing..."), UI_TEXT, 0);
+        center(TOP + 140 + 2 * UI_TEXT, tr("Up to a minute. Keep the cable plugged in."), UI_TEXT, 0);
         return;
     }
-    center(TOP + 140, "The eReader is a USB drive on the computer.", UI_TEXT, 0);
-    ui_button(button, "Disconnect", UI_FILLED);
-    center(button.y + button.h + UI_PAD, "Copied something? Eject it on the computer first.", UI_TEXT, 0);
+    center(TOP + 140, tr("The eReader is a USB drive on the computer."), UI_TEXT, 0);
+    ui_button(button, tr("Disconnect"), UI_FILLED);
+    center(button.y + button.h + UI_PAD, tr("Copied something? Eject it on the computer first."), UI_TEXT, 0);
 }
 
 static void show(int flash) {

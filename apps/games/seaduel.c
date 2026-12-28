@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "games.h"
+#include "lang.h"
 #include "timing.h"
 
 #define N 10
@@ -216,7 +217,7 @@ static void draw_line(struct ui_rect r, const char *text, int size, int bold) {
 // ---------------------------------------------------------------------------
 
 enum { RANDOM, CLEAR, DONE, PLACE_BUTTONS };
-static const char *const place_labels[PLACE_BUTTONS] = {"Random", "Clear", "Done"};
+static const char *const place_labels[PLACE_BUTTONS] = {"Random", "game|Clear", "Done"};
 
 static struct ui_rect place_button(int i) {
     int w = (screen.width - 2 * UI_MARGIN - 2 * UI_GAP) / 3;
@@ -238,18 +239,18 @@ static void draw_hint(const struct board *b, int chosen) {
     ui_fill(r, WHITE);
     int next = next_unplaced(b);
     char line[96];
-    if (next >= 0) snprintf(line, sizeof line, "Tap a square: place the %s (%d).", ship_names[next], lengths[next]);
-    else snprintf(line, sizeof line, "Fleet ready. Tap Done, or move ships.");
+    if (next >= 0) snprintf(line, sizeof line, tr("Tap a square: place the %s (%d)."), tr(ship_names[next]), lengths[next]);
+    else snprintf(line, sizeof line, tr("Fleet ready. Tap Done, or move ships."));
     ui_text_fit(r.x, r.y, r.w, line, UI_TEXT, 1, BLACK);
     ui_text_fit(r.x, r.y + 64, r.w,
-                chosen >= 0 ? "Tap the chosen ship to turn it, a square to move it." : "Tap a ship to choose it.",
+                chosen >= 0 ? tr("Tap the chosen ship to turn it, a square to move it.") : tr("Tap a ship to choose it."),
                 UI_TEXT_SMALL, 0, BLACK);
 }
 
 static void draw_place_buttons(const struct board *b) {
     for (int i = 0; i < PLACE_BUTTONS; i++) {
         int style = i == DONE ? (next_unplaced(b) < 0 ? UI_FILLED : UI_DISABLED) : UI_PLAIN;
-        ui_button(place_button(i), place_labels[i], style);
+        ui_button(place_button(i), tr(place_labels[i]), style);
     }
 }
 
@@ -259,7 +260,7 @@ static int place_fleet(int who) {
     memset(b, 0, sizeof *b);
     int chosen = -1;
     char title[64];
-    snprintf(title, sizeof title, "Player %d: hide your fleet", who + 1);
+    snprintf(title, sizeof title, tr("Player %d: hide your fleet"), who + 1);
     ui_clear();
     draw_title(title);
     draw_board(big, b, 0, chosen);
@@ -301,13 +302,13 @@ static int place_fleet(int who) {
             }
         } else if (ui_inside(place_button(RANDOM), e.x, e.y) || ui_inside(place_button(CLEAR), e.x, e.y)) {
             int random = ui_inside(place_button(RANDOM), e.x, e.y);
-            port_press(place_button(random ? RANDOM : CLEAR), place_labels[random ? RANDOM : CLEAR]);
+            port_press(place_button(random ? RANDOM : CLEAR), tr(place_labels[random ? RANDOM : CLEAR]));
             if (random) random_fleet(b);
             else memset(b->ships, 0, sizeof b->ships);
             chosen = -1;
             dirty = grid_rect(big);
         } else if (ui_inside(place_button(DONE), e.x, e.y) && next_unplaced(b) < 0) {
-            port_press(place_button(DONE), place_labels[DONE]);
+            port_press(place_button(DONE), tr(place_labels[DONE]));
             return 0;
         } else {
             continue;
@@ -341,7 +342,7 @@ static void draw_enemy_fleet(const struct board *b) {
     ui_fill(r, WHITE);
     for (int i = 0; i < SHIPS; i++) {
         char line[40];
-        snprintf(line, sizeof line, "%s (%d)", ship_names[i], lengths[i]);
+        snprintf(line, sizeof line, "%s (%d)", tr(ship_names[i]), lengths[i]);
         int y = r.y + i * 54;
         ui_text(r.x, y, line, UI_TEXT_SMALL, 0, BLACK);
         if (sunk(b, i)) ui_fill((struct ui_rect){r.x - 4, y + 18, ui_text_width(line, UI_TEXT_SMALL, 0) + 8, 4}, BLACK);
@@ -351,13 +352,13 @@ static void draw_enemy_fleet(const struct board *b) {
 static void draw_battle(int who) {
     const struct board *enemy = &boards[!who];
     char title[64];
-    snprintf(title, sizeof title, "Player %d: fire!", who + 1);
+    snprintf(title, sizeof title, tr("Player %d: fire!"), who + 1);
     ui_clear();
     draw_title(title);
     draw_board(big, enemy, 1, -1);
-    ui_text(SMALL_X, SMALL_Y - 56, "Your fleet", UI_TEXT_SMALL, 1, BLACK);
+    ui_text(SMALL_X, SMALL_Y - 56, tr("Your fleet"), UI_TEXT_SMALL, 1, BLACK);
     draw_board(small, &boards[who], 0, -1);
-    draw_line(message_rect(), "Tap a square to fire.", UI_TEXT, 1);
+    draw_line(message_rect(), tr("Tap a square to fire."), UI_TEXT, 1);
     draw_enemy_fleet(enemy);
 }
 
@@ -379,10 +380,10 @@ static int fire(int who) {
     char line[64];
     struct ui_rect dirty = cell_rect(big, x, y);
     if (s >= 0 && sunk(enemy, s)) {
-        snprintf(line, sizeof line, "Sunk: %s!", ship_names[s]);
+        snprintf(line, sizeof line, tr("Sunk: %s!"), tr(ship_names[s]));
         dirty = ship_rect(big, &enemy->ships[s], lengths[s]);
     } else {
-        snprintf(line, sizeof line, "%s", s >= 0 ? "Hit!" : "Miss.");
+        snprintf(line, sizeof line, "%s", s >= 0 ? tr("Hit!") : tr("Miss."));
     }
     draw_board(big, enemy, 1, -1);
     draw_line(message_rect(), line, 56, 1);
@@ -401,7 +402,7 @@ static void draw_both(struct ui_rect area) {
     for (int who = 0; who < 2; who++) {
         struct grid g = {area.x + 40 + who * (area.w / 2), area.y + 80, 44};
         char name[32];
-        snprintf(name, sizeof name, "Player %d", who + 1);
+        snprintf(name, sizeof name, tr("Player %d"), who + 1);
         ui_text(g.x, area.y, name, UI_TEXT, 1, BLACK);
         draw_board(g, &boards[who], 0, -1);
     }
@@ -413,20 +414,20 @@ int seaduel_play(void) {
         char title[64], line[128];
         for (int k = 0; k < 2; k++) {
             int who = first ^ k;
-            snprintf(title, sizeof title, "Player %d: hide your fleet", who + 1);
-            snprintf(line, sizeof line, "Pass the reader to Player %d. Player %d, look away.", who + 1, 2 - who);
+            snprintf(title, sizeof title, tr("Player %d: hide your fleet"), who + 1);
+            snprintf(line, sizeof line, tr("Pass the reader to Player %d. Player %d, look away."), who + 1, 2 - who);
             if (pass_screen(title, line) || place_fleet(who)) return 0;
         }
         int who = first;
         for (;;) {
-            snprintf(title, sizeof title, "Player %d's turn", who + 1);
-            snprintf(line, sizeof line, "Pass the reader to Player %d.", who + 1);
+            snprintf(title, sizeof title, tr("Player %d's turn"), who + 1);
+            snprintf(line, sizeof line, tr("Pass the reader to Player %d."), who + 1);
             if (pass_screen(title, line) || fire(who)) return 0;
             if (all_sunk(&boards[!who])) break;
             who = !who;
         }
-        snprintf(title, sizeof title, "Player %d wins!", who + 1);
-        snprintf(line, sizeof line, "The whole fleet sunk in %d shots.", boards[who].shots_fired);
+        snprintf(title, sizeof title, tr("Player %d wins!"), who + 1);
+        snprintf(line, sizeof line, tr("The whole fleet sunk in %d shots."), boards[who].shots_fired);
         if (end_screen(title, line, NULL, draw_both)) return 0;
         first = !first; // l'autre commence
     }

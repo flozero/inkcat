@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "lang.h"
 #include "screen.h"
 
 #define PADDING UI_PAD
@@ -128,27 +129,27 @@ struct ui_rect reader_menu_draw(const struct reader_menu *m) {
     ui_modal_header(p, m->title, m->info, 0);
     int row;
     if ((row = row_of(m, ROW_SIZE)) >= 0) {
-        label(m, row, "Text");
+        label(m, row, tr("Text"));
         for (int k = 0; k < m->sizes; k++) size_button(button(m, row, k, m->sizes, LABEL), k, m->sizes, k == m->size);
     }
     if ((row = row_of(m, ROW_SPACING)) >= 0) {
-        label(m, row, "Lines");
+        label(m, row, tr("Lines"));
         for (int k = 0; k < m->spacings; k++) spacing_button(button(m, row, k, m->spacings, LABEL), k, k == m->spacing);
     }
     row = row_of(m, ROW_ZOOM);
-    label(m, row, "Zoom");
+    label(m, row, tr("Zoom"));
     for (int z = 0; z < ZOOMS; z++) {
         char text[16];
         snprintf(text, sizeof text, "%d%%", zoom_steps[z]);
         ui_option(button(m, row, z, ZOOMS, LABEL), text, zoom_steps[z] == m->zoom);
     }
     if ((row = row_of(m, ROW_VIEW)) >= 0) {
-        label(m, row, "Page");
-        for (int v = 0; v < VIEWS; v++) ui_option(button(m, row, v, VIEWS, LABEL), view_names[v], v == m->view);
+        label(m, row, tr("Page"));
+        for (int v = 0; v < VIEWS; v++) ui_option(button(m, row, v, VIEWS, LABEL), tr(view_names[v]), v == m->view);
     }
     if ((row = row_of(m, ROW_LAYOUT)) >= 0) {
-        label(m, row, "Layout");
-        for (int k = 0; k < LAYOUTS; k++) ui_option(button(m, row, k, LAYOUTS, LABEL), layout_names[k], k == m->layout);
+        label(m, row, tr("Layout"));
+        for (int k = 0; k < LAYOUTS; k++) ui_option(button(m, row, k, LAYOUTS, LABEL), tr(layout_names[k]), k == m->layout);
     }
     if (separator(m)) {
         int y = row_top(m, setting_rows(m)) - UI_GAP - UI_HAIRLINE / 2;
@@ -157,7 +158,7 @@ struct ui_rect reader_menu_draw(const struct reader_menu *m) {
     int count;
     const struct reader_menu_item *list = items(m, &count);
     for (int k = 0; k < count; k++) {
-        ui_button(item_button(m, k), list[k].label, enabled(m, list[k].action) ? UI_PLAIN : UI_DISABLED);
+        ui_button(item_button(m, k), tr(list[k].label), enabled(m, list[k].action) ? UI_PLAIN : UI_DISABLED);
     }
     return area;
 }

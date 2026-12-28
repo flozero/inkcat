@@ -19,6 +19,7 @@
 
 #include "files.h"
 #include "json_file.h"
+#include "lang.h"
 #include "miniz.h"
 #include "net.h"
 #include "paths.h"
@@ -69,13 +70,13 @@ static int get(const char *what, size_t max_size, struct net_response *response)
     net_set_header(NULL);
     if (result < 0) {
         printf("update: %s\n", net_error());
-        return fail("The server does not answer");
+        return fail(tr("The server does not answer"));
     }
     if (response->status == 200) return 0;
     printf("update: %s: code %d\n", what, response->status);
-    return fail(response->status == 401   ? "The server refused the password"
-                : response->status == 404 ? "No update on the server"
-                                          : "The server does not answer");
+    return fail(response->status == 401   ? tr("The server refused the password")
+                : response->status == 404 ? tr("No update on the server")
+                                          : tr("The server does not answer"));
 }
 
 static int refused(const char *version) {
@@ -130,7 +131,7 @@ static char *download(size_t size, size_t packed, const char *sha256) {
             length != size || !file_matches(data, size, sha256)) {
             free(data);
             data = NULL;
-            fail("A damaged file on the server");
+            fail(tr("A damaged file on the server"));
         }
     }
     net_free(&response);
@@ -153,7 +154,7 @@ static int prepare(const cJSON *file) {
     if (!data) return -1;
     if (!stored && file_store(next, data, size) < 0) stored = -1;
     free(data);
-    return stored < 0 ? fail("Cannot write the update") : 0;
+    return stored < 0 ? fail(tr("Cannot write the update")) : 0;
 }
 
 static int enough_space(const cJSON *files) {
@@ -165,18 +166,18 @@ static int enough_space(const cJSON *files) {
 
 static int prepare_all(const cJSON *release) {
     const cJSON *files = cJSON_GetObjectItemCaseSensitive(release, "files"), *file;
-    if (!enough_space(files)) return fail("Not enough space for the update");
+    if (!enough_space(files)) return fail(tr("Not enough space for the update"));
     int count = cJSON_GetArraySize(files), i = 0;
     cJSON_ArrayForEach(file, files) {
         char text[64];
-        snprintf(text, sizeof text, "Downloading %d of %d…", ++i, count);
+        snprintf(text, sizeof text, tr("Downloading %d of %d…"), ++i, count);
         say(text);
         if (prepare(file) < 0) return -1;
     }
     sync();
-    if (put("ready", "") < 0) return fail("Cannot write the update");
+    if (put("ready", "") < 0) return fail(tr("Cannot write the update"));
     sync();
-    return say("Ready to install");
+    return say(tr("Ready to install"));
 }
 
 static void checked(void) {
@@ -193,7 +194,7 @@ static int take(const char *text, const cJSON *release, int force) {
         update_current(current);
         forget();
         if (!strcmp(json_text(release, "version"), current)) put("release", text); // ses notes
-        return say("Up to date");
+        return say(tr("Up to date"));
     }
     char *known = file_read_all(update_path(path, sizeof path, "release"));
     int same = known && !strcmp(known, text);
@@ -202,18 +203,18 @@ static int take(const char *text, const cJSON *release, int force) {
         forget();
         put("release", text);
     }
-    if (same && update_has("ready")) return say("Ready to install");
+    if (same && update_has("ready")) return say(tr("Ready to install"));
     return prepare_all(release);
 }
 
 static int check(int force) {
-    say("Checking…");
-    if (server_address(base, sizeof base, auth, sizeof auth) < 0) return fail("No server: set its address in Settings");
+    say(tr("Checking…"));
+    if (server_address(base, sizeof base, auth, sizeof auth) < 0) return fail(tr("No server: set its address in Settings"));
     struct net_response response;
     int result = get("release", RELEASE_MAX, &response);
     if (result == 0) {
         cJSON *release = release_open(response.body);
-        result = release ? take(response.body, release, force) : fail("This update is not signed by us");
+        result = release ? take(response.body, release, force) : fail(tr("This update is not signed by us"));
         cJSON_Delete(release);
     }
     net_free(&response);
@@ -242,7 +243,7 @@ static int complete(const cJSON *release) {
 // Laisse un drapeau à boot.sh, une fois tout le reste sur le disque.
 static int request(const char *flag) {
     sync();
-    if (put(flag, "") < 0) return fail("Cannot write the update");
+    if (put(flag, "") < 0) return fail(tr("Cannot write the update"));
     sync();
     return 0;
 }
@@ -256,13 +257,13 @@ static int install(void) {
     free(text);
     if (!ok) {
         forget();
-        return fail("The update was damaged, check again");
+        return fail(tr("The update was damaged, check again"));
     }
     return request("install-next");
 }
 
 static int rollback(void) {
-    if (!update_has("previous/start.sh")) return fail("No previous version");
+    if (!update_has("previous/start.sh")) return fail(tr("No previous version"));
     forget();
     return request("install-previous");
 }
@@ -278,7 +279,7 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(command, "check")) return check(argc > 2 && !strcmp(argv[2], "--force")) < 0;
     // Une version encore à l'essai : la version quittée (outgoing/) doit d'abord devenir previous/.
-    if (update_has("outgoing/start.sh")) return fail("Try again in a minute") < 0;
+    if (update_has("outgoing/start.sh")) return fail(tr("Try again in a minute")) < 0;
     if (!strcmp(command, "install")) return install() < 0;
     if (!strcmp(command, "rollback")) return rollback() < 0;
     printf("usage: update check [--force] | install | rollback\n");

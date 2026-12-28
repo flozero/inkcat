@@ -15,6 +15,7 @@
 
 #include "buttons.h"
 #include "input.h"
+#include "lang.h"
 #include "timing.h"
 #include "touch.h"
 #include "ui.h"
@@ -38,10 +39,10 @@ static void center(int y, const char *text, int size, int bold) {
 
 static void draw(int selected, int failed) {
     ui_clear();
-    center(TOP - 260, "Start Inkcat", TITLE_SIZE, 1);
-    if (failed) center(TOP - 120, "The new version did not work.", UI_TEXT, 0);
+    center(TOP - 260, tr("Start Inkcat"), TITLE_SIZE, 1);
+    if (failed) center(TOP - 120, tr("The new version did not work."), UI_TEXT, 0);
     for (int i = 0; i < 2; i++) ui_button(row(i), labels[i], i == selected ? UI_FILLED : UI_PLAIN);
-    center(row(1).y + row(1).h + UI_PAD, "Starts in 5 seconds", UI_TEXT, 0);
+    center(row(1).y + row(1).h + UI_PAD, tr("Starts in 5 seconds"), UI_TEXT, 0);
 }
 
 static void show(int flash) {

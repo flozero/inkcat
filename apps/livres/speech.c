@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "lang.h"
 #include "net.h"
 #include "pcm_out.h"
 #include "server.h"
@@ -192,7 +193,7 @@ static void *fetch_loop(void *unused) {
     (void)unused;
     char base[400], auth[460], url[500];
     if (server_address(base, sizeof base, auth, sizeof auth) < 0) {
-        snprintf(s.error, sizeof s.error, "No server: set its address in Settings");
+        snprintf(s.error, sizeof s.error, tr("No server: set its address in Settings"));
         return NULL;
     }
     snprintf(url, sizeof url, "%s/api/tts", base);
@@ -230,8 +231,8 @@ static void *fetch_loop(void *unused) {
             if (pcm) memcpy(pcm, response.body, response.size), samples = (long)(response.size / 2);
         }
         if (!ok) {
-            if (response.status > 0) snprintf(s.error, sizeof s.error, "Voice: HTTP %d", response.status);
-            else snprintf(s.error, sizeof s.error, "Voice: %s", net_error());
+            if (response.status > 0) snprintf(s.error, sizeof s.error, tr("Voice: HTTP %d"), response.status);
+            else snprintf(s.error, sizeof s.error, tr("Voice: %s"), net_error());
         }
         net_free(&response);
 
@@ -272,7 +273,7 @@ static void *write_loop(void *unused) {
     static short silence[HZ * GAP_MS / 1000];
     struct pcm_out out;
     if (pcm_open(&out, HZ, 1) < 0) {
-        snprintf(s.error, sizeof s.error, "No sound output");
+        snprintf(s.error, sizeof s.error, tr("No sound output"));
         s.stop = 1;
         return NULL;
     }
@@ -318,7 +319,7 @@ int speech_start(fz_location l, int from) {
     s.error[0] = 0;
     char base[400], auth[460];
     if (server_address(base, sizeof base, auth, sizeof auth) < 0) {
-        snprintf(s.error, sizeof s.error, "No server: set its address in Settings");
+        snprintf(s.error, sizeof s.error, tr("No server: set its address in Settings"));
         return -1;
     }
     for (int k = 0; k < QUEUE; k++) free(s.q[k].pcm), s.q[k].pcm = NULL, s.q[k].state = EMPTY;

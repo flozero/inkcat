@@ -93,6 +93,7 @@ def sources():
 def compile_all():
     # Les programmes sont refaits sans leurs symboles (7 Mo → 1,5 Mo), le reste de build/ sert encore.
     shutil.rmtree(ROOT / "build/kobo/bin", ignore_errors=True)
+    subprocess.run([ROOT / "tools/check-french"], check=True)
     subprocess.run(["make", "-s", f"-j{os.cpu_count()}", "kobo", "STRIP=-s"], check=True, cwd=ROOT)
 
 
@@ -173,8 +174,12 @@ def package(notes):
         package.write(ROOT / "tools/boot/wifi.sh", "base/recovery/wifi.sh")
         package.write(ROOT / "build/kobo/bin/bootmenu", "base/recovery/bootmenu")
         package.writestr("version/version", f"{name}\n")
+        sums = {"version": hashlib.md5(f"{name}\n".encode()).hexdigest()}
         for path, source in sorted(sources().items()):
             package.write(source, f"version/{path}")
+            sums[path] = hashlib.md5(source.read_bytes()).hexdigest()
+        # Pour voir, sur la liseuse, si la copie est entière (start.sh, installer/reader/install.sh).
+        package.writestr("version/sums", "".join(f"{value}  {path}\n" for path, value in sums.items()))
     (folder / "KoboRoot.tgz").unlink()
     signature = run("openssl", "dgst", "-sha256", "-sign", "/dev/stdin", str(out), input=private.encode())
     Path(f"{out}.sig").write_bytes(base64.b64encode(signature) + b"\n")

@@ -15,6 +15,7 @@
 #include "dict.h"
 #include "display.h"
 #include "doc.h"
+#include "lang.h"
 #include "lists.h"
 #include "reader_menu.h"
 #include "panels.h"
@@ -208,7 +209,7 @@ static void blit(void) {
     struct ui_rect a = area();
     ui_fill(a, WHITE);
     if (!r.pix) {
-        ui_text_center(a, "This page can't be shown", UI_TEXT, 1, BLACK);
+        ui_text_center(a, tr("This page can't be shown"), UI_TEXT, 1, BLACK);
         return;
     }
     int w = fz_pixmap_width(ctx, r.pix), h = fz_pixmap_height(ctx, r.pix), stride = fz_pixmap_stride(ctx, r.pix);
@@ -333,7 +334,7 @@ static void turn(int direction, long pressed_ms) {
     }
     fz_location l = r.loc;
     if (!(direction > 0 ? doc_next(&l) : doc_previous(&l))) {
-        ui_say(direction > 0 ? "This is the last page" : "This is the first page", 1600);
+        ui_say(direction > 0 ? tr("This is the last page") : tr("This is the first page"), 1600);
         return;
     }
     r.loc = l;
@@ -388,10 +389,10 @@ static struct reader_menu_item book_items[] = {
 static void open_menu(void) {
     char info[160];
     if (doc_reflowable()) {
-        int n = snprintf(info, sizeof info, "Page %d of %d in this chapter", r.loc.page + 1, doc_pages(r.loc.chapter));
-        if (r.total > 0) snprintf(info + n, sizeof info - n, " · %d%% of the book", (doc_number(r.loc) + 1) * 100 / r.total);
+        int n = snprintf(info, sizeof info, tr("Page %d of %d in this chapter"), r.loc.page + 1, doc_pages(r.loc.chapter));
+        if (r.total > 0) snprintf(info + n, sizeof info - n, tr(" · %d%% of the book"), (doc_number(r.loc) + 1) * 100 / r.total);
     } else {
-        snprintf(info, sizeof info, "Page %d of %d", r.loc.page + 1, doc_pages(0));
+        snprintf(info, sizeof info, tr("Page %d of %d"), r.loc.page + 1, doc_pages(0));
     }
     struct reader_menu *m = &r.menu;
     memset(m, 0, sizeof *m);
@@ -453,7 +454,7 @@ static void switch_layout(int to, long pressed_ms) {
     cpu_boost(1);
     if (to == LAYOUT_REFLOW && reflow_open(b) < 0) {
         cpu_boost(0);
-        ui_say("This book can't be reflowed", 1600);
+        ui_say(tr("This book can't be reflowed"), 1600);
         to = LAYOUT_ORIGINAL;
     }
     if (to == LAYOUT_ORIGINAL && doc_reflowable()) doc_open(b->path);
@@ -504,9 +505,9 @@ static int bar_hit(int x, int y, int count) {
 }
 
 static void draw_finger_bar(void) {
-    static const char *const done[] = {"Done"};
+    const char *const done[] = {tr("Done")};
     char text[100];
-    snprintf(text, sizeof text, "Draw with your finger · %s", annot_tool_name());
+    snprintf(text, sizeof text, tr("Draw with your finger · %s"), annot_tool_name());
     draw_bar(text, done, 1);
 }
 
@@ -650,16 +651,16 @@ static struct {
 } listen;
 
 static void draw_listen_bar(void) {
-    static const char *const playing[] = {"Pause", "Stop"}, *const paused[] = {"Play", "Stop"};
+    const char *const playing[] = {tr("Pause"), tr("Stop")}, *const paused[] = {tr("Play"), tr("Stop")};
     char text[200];
     if (speech_error()[0] && !speech_active()) snprintf(text, sizeof text, "%s", speech_error());
-    else if (listen.ended) snprintf(text, sizeof text, "The end of the book");
-    else if (listen.paused) snprintf(text, sizeof text, "Paused");
-    else if (r.said.seq < 0) snprintf(text, sizeof text, "Starting…");
+    else if (listen.ended) snprintf(text, sizeof text, tr("The end of the book"));
+    else if (listen.paused) snprintf(text, sizeof text, tr("Paused"));
+    else if (r.said.seq < 0) snprintf(text, sizeof text, tr("Starting…"));
     else {
         char device[64] = "";
         bt_connected(device, sizeof device);
-        snprintf(text, sizeof text, "Reading aloud%s%s", device[0] ? " · " : "", device);
+        snprintf(text, sizeof text, tr("Reading aloud%s%s"), device[0] ? " · " : "", device);
     }
     draw_bar(text, listen.paused || listen.ended ? paused : playing, 2);
 }
@@ -676,12 +677,12 @@ static int speaker_ready(void) {
     if (bt_connected(name, sizeof name)) return 1;
     if (!bt_enabled()) {
         bt_enable(1);
-        ui_message("Turning Bluetooth on…");
+        ui_message(tr("Turning Bluetooth on…"));
         for (int i = 0; i < 15 && !bt_connected(name, sizeof name); i++) sleep_ms(1000);
         ui_message_hide();
         if (bt_connected(name, sizeof name)) return 1;
     }
-    ui_say("Connect a Bluetooth speaker", 1500);
+    ui_say(tr("Connect a Bluetooth speaker"), 1500);
     bt_page();
     return bt_connected(name, sizeof name);
 }
@@ -768,7 +769,7 @@ static void widget_draw(struct ui_rect a) {
     }
     ui_text_wrap((struct ui_rect){x, a.y + UI_PAD + UI_TEXT_TITLE + 20, w, a.h - 2 * UI_PAD - UI_TEXT_TITLE - UI_BUTTON_HEIGHT - 40},
                  said[0] ? said : "…", UI_TEXT, 0, 4, BLACK);
-    ui_button(widget_button(), listen.paused ? "Play" : "Pause", UI_FILLED);
+    ui_button(widget_button(), listen.paused ? tr("Play") : tr("Pause"), UI_FILLED);
 }
 
 static void widget_tap(int x, int y) {
@@ -877,7 +878,7 @@ void reader_run(struct book *b) {
     for (int k = 0; k < SHOTS; k++) r.shots[k].loc = fz_make_location(-1, -1);
     if (b->reflow && (!reflow_possible(b) || reflow_open(b) < 0)) {
         b->reflow = 0, b->unit = 0, b->offset = 0; // sans sa version qui coule : la première page
-        if (reflow_possible(b)) ui_say("This book can't be reflowed", 1600);
+        if (reflow_possible(b)) ui_say(tr("This book can't be reflowed"), 1600);
     }
     marks_load(b);
     long start = now_ms();

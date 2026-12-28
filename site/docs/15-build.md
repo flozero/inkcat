@@ -29,14 +29,14 @@ make kobo
 
 ## On your reader, over SSH
 
-To copy your own build to the reader, you need SSH. Choose **Open SSH** in the [installer](/docs/install/), or [do it by hand](/docs/install/#by-hand-without-the-installer), which explains the rest: the name `kobo`, the password and the key. Then:
+To copy your own build to the reader, you need SSH. Open it in **Settings → SSH** and choose a password, then [give the reader the name `kobo` and copy your key](/docs/install/linux/#by-hand-without-the-installer):
 
 ```
 tools/kobo install-boot
 tools/kobo shell reboot
 ```
 
-> SSH gives full control of the reader. Open it at home only, and close it when you are done. A small terminal in the status bar shows when a computer is connected.
+> SSH gives full control of the reader. Open it at home only, and close it when you are done.
 
 ## While you work
 
@@ -52,9 +52,7 @@ With `--emu`, `screenshot`, `tap`, `swipe` and `press` drive the emulator instea
 
 ## With an AI agent
 
-An agent that can run commands on your computer can work on the reader too. Open SSH as above, with a key, and open the agent in the `inkcat` folder. It can then change the code, run `tools/kobo run`, look with `tools/kobo screenshot`, touch with `tools/kobo tap` and read `tools/kobo log`.
-
-It can also try everything in the emulator first, with `--emu`: no risk for your reader. USB is enough to install and update, but not for an agent: over USB, the reader is only a drive.
+Open SSH as above, with a key, and start the agent in the `inkcat` folder. It can change the code and use the commands above, on the reader or first in the emulator, with `--emu`. USB is not enough: over USB, the reader is only a drive.
 
 ## The code
 
@@ -63,7 +61,8 @@ It can also try everything in the emulator first, with `--emu`: no risk for your
 | `apps/` | One program for each app |
 | `lib/` | What they share: the interface, the display, Wi-Fi, sleep |
 | `tools/` | The startup scripts, the updates, the camera bench |
-| `installer/` | The installer, in Go |
+| `site/static/install/` | The installer, a web page |
+| `installer/` | The installer as an app, in Go, and what finishes the installation on the reader |
 | `server/` | The optional server |
 | `site/` | This site |
 

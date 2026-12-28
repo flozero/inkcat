@@ -1,43 +1,92 @@
 # Install
-With the installer, or by hand from a terminal.
+Choose your computer. It takes about five minutes.
 
-> **Read this first.** Inkcat changes how your reader starts. If something goes wrong, it may not start any more, and the last way out is a factory reset, which erases everything on it. **Copy your books and your notes somewhere else first.**
+:::tabs
+
+> **Copy your books and your notes somewhere else first.** Inkcat changes how your reader starts. If something goes wrong, the last way out is a factory reset, which erases everything on it.
 
 ## What you need
 
 - A Kobo Libra Colour. The installer refuses any other reader.
-- Its USB cable, and a computer with Windows, macOS or Linux. [By hand](#by-hand-without-the-installer), Linux only.
-- Kobo's first setup, already done: Inkcat uses the same Wi-Fi.
+- Its USB cable.
+- Kobo's first setup, already done.
 - A battery above half, to be safe.
 
-## 1. Open the installer
+:::linux
 
-Download it for [Windows]({{download}}/inkcat-installer-windows.exe), [Mac]({{download}}/inkcat-installer-mac.zip) or [Linux]({{download}}/inkcat-installer-linux). There is nothing to set up: it is one file, and it shows a page in your browser.
+## With the app
 
-It has no paid certificate from Microsoft or Apple yet, so your computer asks if you trust it:
+It works on every Linux system. Download [the installer](/releases/inkcat-installer-linux), then run it. It opens a page in your browser:
 
-| | |
-|---|---|
-| Windows | “Windows protected your PC”: **More info**, then **Run anyway** |
-| Mac | Unzip it and open it once. Then, in **System Settings → Privacy & Security**, choose **Open Anyway** |
-| Linux | `chmod +x inkcat-installer-linux`, then `./inkcat-installer-linux` |
+```
+cd ~/Downloads
+chmod +x inkcat-installer-linux
+./inkcat-installer-linux
+```
 
-## 2. Install
+![The installer, waiting for a reader](installer-app) ![The installer, with a reader connected](installer-ready)
+
+1. Plug the reader into the computer. On the reader, touch **Connect**. If the installer does not find it, open it once in your file manager.
+2. Click **Install Inkcat**, and wait for “Now, eject the Kobo”.
+3. Eject the reader in your file manager, then unplug it.
+
+:::windows mac
+
+## Install
+
+:::linux
+
+## With the web page
+
+Nothing to download, with Chrome or Chromium. It works when your system puts USB drives in `/media`, like Ubuntu and Debian. Arch and Fedora put them in `/run/media`, and the browser says “Can't open this folder”: use the app.
+
+1. Plug the reader into the computer. On the reader, touch **Connect**.
+2. Open the [installer](/install/), click **Choose the Kobo**, and choose the drive **KOBOeReader**.
+3. The rest is the same as with the app.
+
+:::windows mac
 
 ![The installer, waiting for a reader](installer-connect) ![The installer, with a reader connected](installer-ready)
 
 1. Plug the reader into the computer. On the reader, touch **Connect**.
-2. In the installer, choose a version. The latest is already chosen.
-3. Touch **Install Inkcat**, and wait for “Now, eject the Kobo”.
-4. Eject the reader from the computer, then unplug it.
+2. Open the [installer](/install/) in Chrome or Edge, and click **Choose the Kobo**.
+3. Choose the drive **KOBOeReader**, and let the browser edit it.
+4. Click **Install Inkcat**, and wait for “Now, eject the Kobo”.
+:::windows
+5. In File Explorer, right-click **KOBOeReader**, then **Eject**. Unplug the reader.
+:::mac
+5. In the Finder, click the eject sign next to **KOBOeReader**. Unplug the reader.
 
-The reader restarts on its own, a few times. After about two minutes, the home screen of Inkcat is there.
+:::windows mac linux
 
-If it does not restart, hold the power button to turn it off, then on again.
+## Then, wait
+
+The reader restarts on its own, a few times. A black screen with a crossed-out power sign and three dots is normal: do not turn it off. After about two minutes, the home screen of Inkcat is there.
+
+- **It does not restart?** Hold the power button to turn it off, then on again.
+- **No Wi-Fi?** Touch its icon at the top and choose your network again.
+
+:::windows
+
+## With the app
+
+If you use Firefox, or if the web page does not work. Download [the installer for Windows](/releases/inkcat-installer-windows.exe) and open it. It has no paid certificate from Microsoft, so Windows says it “protected your PC”: click **More info**, then **Run anyway**.
+
+It opens a page in your browser and finds the reader on its own. The steps are the same.
+
+:::mac
+
+## With the app
+
+If you use Safari or Firefox, or if the web page does not work. Download [the installer for Mac](/releases/inkcat-installer-mac.zip), unzip it and open it once. It has no paid certificate from Apple, so the Mac refuses it. Then, in **System Settings → Privacy & Security**, choose **Open Anyway**.
+
+It opens a page in your browser and finds the reader on its own. The steps are the same.
+
+:::windows mac linux
 
 ## Update, or change version
 
-Connect the reader again: on Inkcat, touch the cable that appears in the status bar, then **Data**. Choose another version in the installer, then **Install this version**. Your books, your progress and your settings stay.
+Connect the reader again. On Inkcat, touch the USB icon in the status bar, then **Data**. Choose another version in the installer, then **Install this version**. Your books, your progress and your settings stay.
 
 The version before is kept on the reader. If the new one does not work, the reader comes back to it. See [Updates](/docs/updates/).
 
@@ -58,15 +107,30 @@ As long as Inkcat is there, Kobo's own updates do not install. To get one, choos
 
 ## If something goes wrong
 
-- **Unplugged too early.** The reader still starts on what it had before. Connect it again and start over.
-- **Inkcat does not start.** After a first installation, if the home screen does not hold, the reader goes back to Kobo's interface on its own. Connect it: the installer says what happened.
-- **The installer does not see the reader.** Touch **Connect** on the reader. On Linux, open it once in your file manager.
+- **Unplugged too early.** The reader starts on what it had before, or on Kobo's interface. Connect it again and start over. Always eject it first: a computer can still be writing for almost a minute.
+- **Inkcat does not start.** The reader goes back to Kobo's interface on its own. Connect it: the installer says what happened.
+- **The screen stays white.** Wait five minutes, then hold the power button to turn it off, and turn it on again. If it is still white, the last way out is [Kobo's factory reset](https://help.kobo.com/hc/en-us/articles/18259230340887-Manual-reset-Kobo-Libra-Colour), which erases everything. Then install Inkcat again.
+- **The computer does not see the reader.** Touch **Connect** on it. Try another cable: some only charge.
 - **An app is stuck.** Press the power button twice, quickly: the home screen comes back.
-- **The reader offers a factory reset.** Do not touch its button unless you want to erase everything.
+- **A black screen with a warning sign and a round arrow.** [Do not touch the screen](#the-black-screen-with-a-round-arrow).
+
+## The black screen with a round arrow
+
+![A drawing of the black screen: a reader with a warning sign, and a box with a round arrow under it](factory-reset)
+
+> **Do not touch the screen.** The box with the round arrow is Kobo's factory reset: it erases everything on the reader. Nothing is erased as long as you do not touch it.
+
+You can see it after you put Kobo's startup script back by hand. To leave it:
+
+1. Hold **only the power button** until the reader turns off, then release it.
+2. Do not hold a page button at the same time: together, they start the factory reset.
+3. Turn it on again with a short press.
+
+:::linux
 
 ## By hand, without the installer
 
-You can read the code, build it yourself and copy it over Wi-Fi. You need Linux, `git`, `make` and [zig](https://ziglang.org) 0.16. The reader must be on Kobo's interface and connected to your Wi-Fi.
+Build it yourself and copy it over Wi-Fi. You need `git`, `make` and [zig](https://ziglang.org) 0.16. The reader must be on Kobo's interface and connected to your Wi-Fi.
 
 First, open the SSH access that Kobo put in the reader:
 
@@ -105,9 +169,9 @@ tools/kobo shell reboot
 |---|---|
 | `git pull`, then `tools/kobo run` | Update |
 | `tools/kobo nickel`, `tools/kobo os` | Restart on Kobo's interface, or on Inkcat |
-| `tools/kobo uninstall-boot` | Put the original startup script back |
+| `tools/kobo uninstall-boot` | Put the original startup script back. Run `tools/kobo nickel` first |
 | `tools/kobo log boot` | What happened at startup |
 
-> SSH gives full control of the reader. When you do not need it any more, rename the file back to `ssh-disabled` and restart.
+> SSH gives full control of the reader. When you do not need it any more, close it in **Settings → SSH**.
 
-The installer can open and close SSH too. To change the code or use an AI agent, see [Build and emulator](/docs/build/).
+To change the code or use an AI agent, see [Build and emulator](/docs/build/).

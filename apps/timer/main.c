@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "countdown.h"
+#include "lang.h"
 #include "stopwatch.h"
 #include "timer.h"
 
@@ -76,8 +77,8 @@ void digits_update(const char *text) {
 
 static void draw(void) {
     ui_clear();
-    ui_title_bar("Timer", NULL);
-    for (int i = 0; i < TABS; i++) ui_option(column(TAB_RECT, i, TABS), tabs[i]->name, i == tab);
+    ui_title_bar(tr("Timer"), NULL);
+    for (int i = 0; i < TABS; i++) ui_option(column(TAB_RECT, i, TABS), tr(tabs[i]->name), i == tab);
     tabs[tab]->draw();
 }
 

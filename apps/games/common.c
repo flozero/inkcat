@@ -11,6 +11,7 @@
 #include "buttons.h"
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 #include "paths.h"
 #include "timing.h"
 
@@ -186,9 +187,9 @@ static void draw_ready_box(int who, int ready) {
     if (ready) ui_fill_round(r, UI_RADIUS, BLACK);
     else ui_frame_round(r, UI_RADIUS, UI_STROKE, BLACK);
     uint32_t ink = ready ? WHITE : BLACK;
-    const char *name = who == LEFT ? "Left player" : "Right player";
+    const char *name = who == LEFT ? tr("Left player") : tr("Right player");
     ui_text_center((struct ui_rect){r.x, r.y + 36, r.w, UI_TEXT_TITLE}, name, UI_TEXT_TITLE, 1, ink);
-    ui_text_center((struct ui_rect){r.x, r.y + 116, r.w, UI_TEXT}, ready ? "Ready" : "Press your button",
+    ui_text_center((struct ui_rect){r.x, r.y + 116, r.w, UI_TEXT}, ready ? tr("Ready") : tr("Press your button"),
                    UI_TEXT, 0, ink);
 }
 
@@ -206,8 +207,8 @@ int ready_screen(const char *title, const char *line1, const char *line2) {
     if (line2) text_mid(LAND_W / 2, 480, line2, UI_TEXT_TITLE, 0, BLACK);
     draw_ready_box(LEFT, 0);
     draw_ready_box(RIGHT, 0);
-    ui_button(swap_rect(), "Swap sides", UI_PLAIN);
-    text_mid(LAND_W / 2, 840, "Wrong box lit up? Swap sides.", UI_TEXT_SMALL, 0, BLACK);
+    ui_button(swap_rect(), tr("Swap sides"), UI_PLAIN);
+    text_mid(LAND_W / 2, 840, tr("Wrong box lit up? Swap sides."), UI_TEXT_SMALL, 0, BLACK);
     land_end();
     land_show_all(LAND_FLASH); // entre deux manches : au propre
 

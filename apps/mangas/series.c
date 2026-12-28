@@ -17,6 +17,7 @@
 #include "downloads.h"
 #include "draw.h"
 #include "fetch.h"
+#include "lang.h"
 #include "library.h"
 #include "reader.h"
 #include "screens.h"
@@ -148,11 +149,11 @@ static int find_chapter(const char *typed) {
 // Rend la page à montrer, ou -1 si rien n'a changé (annulé, ou aucun chapitre : un court message).
 static int go_to(int rows) {
     char typed[8] = "";
-    if (!ui_number_pad("Go to chapter", typed, sizeof typed) || !typed[0]) return -1;
+    if (!ui_number_pad(tr("Go to chapter"), typed, sizeof typed) || !typed[0]) return -1;
     int i = find_chapter(typed);
     if (i < 0) {
         char text[64];
-        snprintf(text, sizeof text, "No chapter %s", typed);
+        snprintf(text, sizeof text, tr("No chapter %s"), typed);
         ui_message(text);
         sleep_ms(1500);
         ui_message_hide();
@@ -164,7 +165,7 @@ static int go_to(int rows) {
 
 // Le filtre de la liste : son ordre. 1 s'il a changé (gardé pour la série).
 static int choose_order(void) {
-    struct ui_filter order = {"Order", {"Oldest first", "Newest first"}, entry->newest_first};
+    struct ui_filter order = {tr("Order"), {tr("Oldest first"), tr("Newest first")}, entry->newest_first};
     if (!ui_filter_menu(&order, 1)) return 0;
     entry->newest_first = order.current;
     library_save();
@@ -245,7 +246,7 @@ static void draw_download(int row, int i) {
     char text[16] = "";
     if (state == DOWNLOAD_WAITING) snprintf(text, sizeof text, "…");
     if (state == DOWNLOAD_RUNNING) snprintf(text, sizeof text, "%d%%", shown[row].download % 1000);
-    if (state == DOWNLOAD_FAILED) snprintf(text, sizeof text, "Retry");
+    if (state == DOWNLOAD_FAILED) snprintf(text, sizeof text, tr("Retry"));
     if (text[0]) {
         ui_text_center(r, text, UI_TEXT_SMALL, 1, ink);
         return;
@@ -267,7 +268,7 @@ static void draw_actions(void) {
     // ▶ « Ep 02 » : là où reprendre (le premier chapitre si rien n'est lu).
     int page, position, next = resume(&page, &position);
     if (next < 0) {
-        ui_button(p, chapters.count ? "All read" : "No chapter", UI_DISABLED);
+        ui_button(p, chapters.count ? tr("All read") : tr("No chapter"), UI_DISABLED);
     } else {
         char label[32];
         short_name(next, label, sizeof label);
@@ -308,7 +309,7 @@ static void draw_chapter_row(int row, int i) {
     struct ui_rect r = chapter_rect(row);
     int read = library_is_read(entry, chapters.items[i].id);
     int current = !read && !strcmp(entry->chapter, chapters.items[i].id);
-    const char *mark = read ? "Read" : current ? "Reading" : "";
+    const char *mark = read ? tr("chapter|Read") : current ? tr("chapter|Reading") : "";
     uint32_t ink = i == marked ? WHITE : BLACK;
     if (i == marked) {
         ui_fill_round(marked_rect(r), UI_RADIUS, BLACK);
@@ -328,7 +329,7 @@ static void draw_chapters(void) {
     ui_fill((struct ui_rect){0, CHAPTERS_TOP, screen.width, screen.height - CHAPTERS_TOP}, WHITE);
     if (chapters.count == 0) {
         char text[300];
-        snprintf(text, sizeof text, "No chapter: %s", source_error);
+        snprintf(text, sizeof text, tr("No chapter: %s"), source_error);
         ui_text_wrap(ui_inset(chapter_rect(0), 0), text, UI_TEXT_SMALL, 0, 2, BLACK);
         return;
     }
@@ -342,8 +343,8 @@ static void draw_chapters(void) {
 
 static void draw_all(void) {
     ui_clear();
-    if (chapters.count > 1) ui_title_bar_filter(src->name, "Go to");
-    else ui_title_bar(src->name, NULL);
+    if (chapters.count > 1) ui_title_bar_filter(tr(src->name), tr("Go to"));
+    else ui_title_bar(tr(src->name), NULL);
     draw_cover(cover_rect(), cover[0] ? cover : NULL, entry->series.title);
     int x = ACTIONS_X, width = screen.width - UI_MARGIN - x;
     int used = ui_text_wrap((struct ui_rect){x, TOP, width, 2 * (UI_TEXT_TITLE + UI_TEXT_TITLE / 3)},
@@ -384,9 +385,9 @@ static void refresh_downloads(void) {
 static void delete_all(void) {
     char question[80];
     int ready = downloaded();
-    snprintf(question, sizeof question, "Delete %d downloaded chapter%s?", ready, ready > 1 ? "s" : "");
-    if (!ui_confirm(question, "Delete", "Keep")) return;
-    ui_message("Deleting…");
+    snprintf(question, sizeof question, tr_count(ready, "Delete %d downloaded chapter?", "Delete %d downloaded chapters?"), ready);
+    if (!ui_confirm(question, tr("Delete"), tr("Keep"))) return;
+    ui_message(tr("Deleting…"));
     for (int i = 0; i < chapters.count; i++) {
         if (download_value(i) / 1000 == DOWNLOAD_READY) downloads_remove(&entry->series, &chapters.items[i], 1);
     }
@@ -398,24 +399,24 @@ static void delete_all(void) {
 static void download(int first, int count) {
     downloads_save_list(&entry->series, &chapters);
     downloads_add(&entry->series, chapters.items + first, count);
-    if (wifi_offline()) ui_say("Waiting for wifi", 1200);
+    if (wifi_offline()) ui_say(tr("Waiting for wifi"), 1200);
 }
 
 // Le cloud de count chapitres, à partir de first : ceux dans l'état from passent à to (suwayomi_cloud_change).
 static void change_cloud(int first, int count, int from, int to) {
-    ui_message(to == CLOUD_WAITING ? "Saving to the cloud…" : "Removing from the cloud…");
+    ui_message(to == CLOUD_WAITING ? tr("Saving to the cloud…") : tr("Removing from the cloud…"));
     int result = suwayomi_cloud_change(&entry->series, chapters.items + first, count, from, to);
     ui_message_hide();
     cloud_changed |= result >= 0;
     if (result < 0) ui_say(source_error, 1800);
-    else if (result > 0 && to == CLOUD_WAITING) ui_say("The cloud is full: remove a series first", 1800);
+    else if (result > 0 && to == CLOUD_WAITING) ui_say(tr("The cloud is full: remove a series first"), 1800);
 }
 
 // Le téléchargement du chapitre i touché, sans cloud : le demander, l'annuler, ou l'effacer (après une question).
 static void toggle_download(int i) {
     int state = download_value(i) / 1000;
     if (state == DOWNLOAD_NONE || state == DOWNLOAD_FAILED) download(i, 1);
-    else if (state != DOWNLOAD_READY || ui_confirm("Delete this download?", "Delete", "Keep"))
+    else if (state != DOWNLOAD_READY || ui_confirm(tr("Delete this download?"), tr("Delete"), tr("Keep")))
         downloads_remove(&entry->series, &chapters.items[i], 1);
 }
 
@@ -423,13 +424,13 @@ static void toggle_download(int i) {
 static void place_menu(int i) {
     int state = download_value(i) / 1000, cloud = chapters.items[i].cloud;
     struct ui_filter menu = {.title = chapters.items[i].name, .current = -1};
-    menu.options[0] = state == DOWNLOAD_READY ? "Delete from device" :
-                      state == DOWNLOAD_WAITING || state == DOWNLOAD_RUNNING ? "Stop the download" : "Download on device";
-    menu.options[1] = cloud == CLOUD_SAVED ? "Remove from the cloud" :
-                      cloud == CLOUD_WAITING ? "Stop saving to the cloud" : "Save to the cloud";
+    menu.options[0] = state == DOWNLOAD_READY ? tr("Delete from device") :
+                      state == DOWNLOAD_WAITING || state == DOWNLOAD_RUNNING ? tr("Stop the download") : tr("Download on device");
+    menu.options[1] = cloud == CLOUD_SAVED ? tr("Remove from the cloud") :
+                      cloud == CLOUD_WAITING ? tr("Stop saving to the cloud") : tr("Save to the cloud");
     if (!ui_filter_menu(&menu, 1)) return;
     if (menu.current == 1) {
-        if (cloud == CLOUD_SAVED && !ui_confirm("Remove it from the cloud, for everyone?", "Remove", "Keep")) return;
+        if (cloud == CLOUD_SAVED && !ui_confirm(tr("Remove it from the cloud, for everyone?"), tr("Remove"), tr("Keep"))) return;
         change_cloud(i, 1, cloud, cloud == CLOUD_NO ? CLOUD_WAITING : CLOUD_NO);
     } else if (state == DOWNLOAD_NONE || state == DOWNLOAD_FAILED) {
         download(i, 1);
@@ -463,14 +464,14 @@ static void fill_place(int place, int from, struct place *p, struct ui_filter *m
     }
     char name[32] = "";
     if (from >= 0) short_name(from, name, sizeof name);
-    snprintf(p->next, sizeof p->next, "From %s to the end (%d)", name, ahead);
-    snprintf(p->all, sizeof p->all, "All chapters (%d)", missing);
-    *menu = (struct ui_filter){.title = place == PLACE_DEVICE ? "Download on device" : "Save to the cloud", .current = -1};
+    snprintf(p->next, sizeof p->next, tr("From %s to the end (%d)"), name, ahead);
+    snprintf(p->all, sizeof p->all, tr("All chapters (%d)"), missing);
+    *menu = (struct ui_filter){.title = place == PLACE_DEVICE ? tr("Download on device") : tr("Save to the cloud"), .current = -1};
     if (ahead && ahead < missing) p->actions[n] = ADD_NEXT, menu->options[n++] = p->next;
     if (missing) p->actions[n] = ADD_ALL, menu->options[n++] = p->all;
-    if (waiting) p->actions[n] = STOP, menu->options[n++] = "Stop";
+    if (waiting) p->actions[n] = STOP, menu->options[n++] = tr("Stop");
     // Sur la liseuse, c'est la corbeille.
-    snprintf(p->remove, sizeof p->remove, "Remove from the cloud (%d)", saved);
+    snprintf(p->remove, sizeof p->remove, tr("Remove from the cloud (%d)"), saved);
     if (place == PLACE_CLOUD && saved) p->actions[n] = REMOVE_ALL, menu->options[n++] = p->remove;
 }
 
@@ -492,14 +493,14 @@ static void downloads_menu(void) {
         if (menus[count].options[0]) place_of[count++] = place;
     }
     if (count == 0) {
-        ui_say("All downloaded", 1200);
+        ui_say(tr("All downloaded"), 1200);
         return;
     }
     if (!ui_filter_menu(menus, count)) return;
     int m = menus[0].current >= 0 ? 0 : 1, place = place_of[m], action = places[place].actions[menus[m].current];
     int first = action == ADD_NEXT ? from : 0, left = chapters.count - first;
     if (place == PLACE_CLOUD) {
-        if (action == REMOVE_ALL && !ui_confirm("Remove this series from the cloud, for everyone?", "Remove", "Keep")) return;
+        if (action == REMOVE_ALL && !ui_confirm(tr("Remove this series from the cloud, for everyone?"), tr("Remove"), tr("Keep"))) return;
         if (action == REMOVE_ALL) change_cloud(0, left, CLOUD_SAVED, CLOUD_NO);
         else if (action == STOP) change_cloud(0, left, CLOUD_WAITING, CLOUD_NO);
         else change_cloud(first, left, CLOUD_NO, CLOUD_WAITING);
@@ -540,7 +541,7 @@ int series_screen(const struct source *source, struct series *s, int start) {
     src = source, cloud_changed = 0;
     chapters_free(&chapters);
     if (start && reader_back_label && continue_offline(s)) return 0;
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     struct series details = *s;
     src->details(&details); // sans elle, on fait avec ce qu'on sait
     entry = library_get(&details);
@@ -614,7 +615,7 @@ int series_screen(const struct source *source, struct series *s, int start) {
             library_save();
             draw_actions();
             ui_show(bar);
-            ui_say(entry->series.direction == DIRECTION_VERTICAL ? "Vertical reading" : "Horizontal reading", 1200);
+            ui_say(entry->series.direction == DIRECTION_VERTICAL ? tr("Vertical reading") : tr("Horizontal reading"), 1200);
         } else if (ui_inside(ui_inset(play_rect(), -UI_GAP / 2), e.x, e.y) && (next = resume(&page, &position)) >= 0) {
             read_chapter(next, page, position);
         } else if (ui_inside(ui_inset(library_rect(), -UI_GAP / 2), e.x, e.y)) {
@@ -622,7 +623,7 @@ int series_screen(const struct source *source, struct series *s, int start) {
             library_save();
             draw_actions();
             ui_show(bar);
-            ui_say(entry->in_library ? "Added to library" : "Removed from library", 1200);
+            ui_say(entry->in_library ? tr("Added to library") : tr("Removed from library"), 1200);
         } else if (downloadable() && chapters.count && ui_inside(ui_inset(downloads_rect(), -UI_GAP / 2), e.x, e.y)) {
             downloads_menu();
         } else if (can_delete && ui_inside(ui_inset(delete_rect(), -UI_GAP / 4), e.x, e.y)) {

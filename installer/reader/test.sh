@@ -56,6 +56,25 @@ for missing in boot.sh start.sh bin/home; do
     check "sans $missing : pas touché" same
 done
 
+# La liste des fichiers (sums) : une copie coupée ne change rien.
+prepare; (cd $K && md5sum version start.sh bin/home > sums); run
+check "copie entière : rcS changé" grep -q KOBO_OS_BOOT $S/etc/init.d/rcS
+prepare; (cd $K && md5sum version start.sh bin/home > sums); echo coupé > $K/bin/home; run
+check "copie coupée : pas touché" same
+check "copie coupée : le journal" grep -q "stopped: the copy was cut" $K/install.log
+
+# Ce que choisit le nouveau rcS : Inkcat (1), ou l'interface de Kobo (0) si boot.sh n'est pas entier.
+prepare; run
+{ echo "KOBO_OS=$K"; sed -n '/^KOBO_OS_BOOT=0$/,/KOBO_OS_BOOT=1$/p' $S/etc/init.d/rcS; echo 'exit $KOBO_OS_BOOT'; } > /choice
+starts() { sh /choice; [ $? = "$1" ]; }
+check "boot.sh entier : Inkcat" starts 1
+touch $K/use-nickel; check "use-nickel : interface de Kobo" starts 0; rm $K/use-nickel
+cp $K/boot.sh /whole
+: > $K/boot.sh; check "boot.sh vide : interface de Kobo" starts 0
+head -c 3000 /whole > $K/boot.sh; check "boot.sh coupé : interface de Kobo" starts 0
+head -c 7000 /dev/zero > $K/boot.sh; check "boot.sh plein de zéros : interface de Kobo" starts 0
+rm $K/boot.sh; check "sans boot.sh : interface de Kobo" starts 0
+
 prepare; mkdir $S/tmp/inkcat-install; run
 check "lancé deux fois : une seule compte" same
 

@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "countdown.h"
+#include "lang.h"
 #include "timer.h"
 
 static struct countdown shown; // l'état dessiné
@@ -47,11 +48,11 @@ static void draw_duration(void) {
     ui_fill(number_rect(MINUTES), WHITE);
     ui_text_center(number_rect(MINUTES), text, NUMBER_SIZE, 1, BLACK);
     for (int i = 0; i < PRESETS; i++) {
-        if (presets[i] < 60) snprintf(text, sizeof text, "%d min", presets[i]);
+        if (presets[i] < 60) snprintf(text, sizeof text, tr("%d min"), presets[i]);
         else snprintf(text, sizeof text, "%d h", presets[i] / 60);
         ui_button(preset_rect(i), text, presets[i] == minutes ? UI_FILLED : UI_PLAIN);
     }
-    ui_button(START_RECT, "Start", minutes ? UI_FILLED : UI_DISABLED);
+    ui_button(START_RECT, tr("Start"), minutes ? UI_FILLED : UI_DISABLED);
 }
 
 static void draw_choice(void) {
@@ -60,7 +61,7 @@ static void draw_choice(void) {
         struct ui_rect r = number_rect(which);
         ui_button(step_rect(which, 1), "+", UI_PLAIN);
         ui_button(step_rect(which, -1), "−", UI_PLAIN);
-        ui_text_center((struct ui_rect){r.x, r.y + r.h, r.w, UI_TEXT}, names[which], UI_TEXT_SMALL, 0, BLACK);
+        ui_text_center((struct ui_rect){r.x, r.y + r.h, r.w, UI_TEXT}, tr(names[which]), UI_TEXT_SMALL, 0, BLACK);
     }
     draw_duration();
 }
@@ -103,14 +104,14 @@ static void draw_running(void) {
         time_t end = (time_t)(shown.end / 1000);
         struct tm t;
         localtime_r(&end, &t);
-        snprintf(text, sizeof text, "%s timer, ends at %02d:%02d", duration, t.tm_hour, t.tm_min);
+        snprintf(text, sizeof text, tr("%s timer, ends at %02d:%02d"), duration, t.tm_hour, t.tm_min);
     } else {
-        snprintf(text, sizeof text, "%s timer, paused", duration);
+        snprintf(text, sizeof text, tr("%s timer, paused"), duration);
     }
     struct ui_rect digits = DIGITS_RECT;
     ui_text_center((struct ui_rect){digits.x, digits.y + digits.h, digits.w, UI_TEXT}, text, UI_TEXT, 0, BLACK);
-    ui_button(column(BUTTONS_RECT, 0, 2), "Cancel", UI_PLAIN);
-    ui_button(column(BUTTONS_RECT, 1, 2), shown.end ? "Pause" : "Resume", UI_FILLED);
+    ui_button(column(BUTTONS_RECT, 0, 2), tr("Cancel"), UI_PLAIN);
+    ui_button(column(BUTTONS_RECT, 1, 2), shown.end ? tr("Pause") : tr("Resume"), UI_FILLED);
 }
 
 // ---------------------------------------------------------------------------

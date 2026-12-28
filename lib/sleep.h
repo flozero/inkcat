@@ -1,6 +1,6 @@
 // La veille, pour toutes les apps : un appui sur le bouton de marche, ou rien touché (ni l'écran, ni un
-// bouton) pendant 5 minutes. L'écran de veille (le chat, l'heure en grand, la date, la météo) reste affiché, l'heure
-// mise à jour chaque minute (avec la minuterie et le chrono en marche) ; la liseuse dort entre deux (lib/power.h). Un bouton (marche ou page) réveille :
+// bouton) pendant 5 minutes. L'écran de veille (le chat, l'heure en grand, la date, la météo, ou une image choisie :
+// lib/sleep_image.h) reste affiché, l'heure mise à jour chaque minute (avec le prochain événement, la minuterie et le chrono) ; la liseuse dort entre deux (lib/power.h). Un bouton (marche ou page) réveille :
 // l'écran d'avant revient tel quel, sans flash.
 //
 // ui_wait s'en occupe : une app n'a rien à faire. Une app qui lit le tactile elle-même (les notes) appelle
@@ -21,6 +21,10 @@ long sleep_wait_ms(void);
 // Le bouton de marche a été enfoncé, ou le délai est passé : la veille, jusqu'au réveil. 1 si elle a eu lieu
 // (l'écran est revenu comme avant ; les gestes faits pendant la veille sont jetés).
 int sleep_check(void);
+
+// Le délai choisi, en secondes (0 : jamais), et le changer (Settings → Sleep).
+int sleep_after(void);
+void sleep_set_after(int seconds);
 
 // La veille, tout de suite. why : pour le journal (« power button », « idle »).
 void sleep_now(const char *why);

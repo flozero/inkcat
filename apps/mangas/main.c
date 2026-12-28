@@ -26,6 +26,7 @@
 #include "downloads.h"
 #include "fetch.h"
 #include "json_file.h"
+#include "lang.h"
 #include "library.h"
 #include "paths.h"
 #include "reader.h"
@@ -70,7 +71,7 @@ static int open_path(const char *arg) {
         ui_clear();
         ui_status_bar(1);
         ui_show_clean();
-        ui_message(source_error[0] ? source_error : "Can't open this file");
+        ui_message(source_error[0] ? source_error : tr("Can't open this file"));
         sleep_ms(2500);
         return 1;
     }
@@ -82,7 +83,7 @@ static int open_path(const char *arg) {
     if (!strcmp(e->chapter, chapters.items[index].id) && !library_is_read(e, e->chapter)) {
         page = e->page, position = e->position;
     }
-    reader_back_label = "Files";
+    reader_back_label = tr("Files");
     reader_run(src, e, &chapters, index, page, position);
     library_save();
     chapters_free(&chapters);

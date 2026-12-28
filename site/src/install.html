@@ -1,0 +1,86 @@
+<main id="content" class="installer" aria-live="polite">
+
+<section id="browser">
+<h1>Open this page in Chrome or Edge</h1>
+<p>On a computer. Firefox and Safari cannot write on a USB drive. You can also use <a class="app" href="/docs/install/#with-the-app">the app</a>, which works with any browser.</p>
+</section>
+
+<section id="connect" hidden>
+<h1>Connect your Kobo</h1>
+<ol>
+<li>Plug it into this computer with a USB cable.</li>
+<li>On the Kobo, touch <strong>Connect</strong>. If Inkcat is on it, touch the cable at the top, then <strong>Data</strong>.</li>
+<li>Here, choose the drive <strong>KOBOeReader</strong>, and let the browser edit it.</li>
+</ol>
+<p class="actions"><button class="button filled pick">Choose the Kobo</button></p>
+<p class="small">Nothing leaves your computer: this page only copies Inkcat to the Kobo.</p>
+<p class="small">The browser says “Can't open this folder”? Use <a class="app" href="/docs/install/#with-the-app">the app</a> instead.</p>
+</section>
+
+<section id="wrong" hidden>
+<h1>This is not a Kobo</h1>
+<p>Choose the whole drive, named <strong>KOBOeReader</strong>, not a folder in it.</p>
+<p class="actions"><button class="button filled pick">Choose again</button></p>
+</section>
+
+<section id="unsupported" hidden>
+<h1>This Kobo is not supported</h1>
+<p>Inkcat only works on the Kobo Libra Colour, for now. Nothing was changed. <a href="/support/">Support Inkcat</a> if you want it on more readers.</p>
+</section>
+
+<section id="ready" hidden>
+<h1>Kobo Libra Colour</h1>
+<p id="now"></p>
+<p id="trouble" class="box" hidden></p>
+<div id="choose">
+<label class="field">Version
+<select id="version"></select></label>
+<p id="notes"></p>
+<div class="window" id="before">
+<h2>Before you install</h2>
+<ul>
+<li>It changes how the Kobo starts. If something goes wrong, it may not start any more.</li>
+<li>The last way out is a factory reset, which erases everything on it. <strong>Copy your books somewhere else first.</strong></li>
+<li>Books bought from Kobo only open in Kobo's interface.</li>
+</ul>
+<label class="check"><input type="checkbox" id="agree"> I have a copy of my books</label>
+</div>
+<label class="check" id="with-ssh"><input type="checkbox" id="ssh"> Open SSH, for developers or an AI agent</label>
+<label class="field" id="ssh-secret">SSH password, 8 characters or more
+<input type="password" id="ssh-password" autocomplete="new-password"></label>
+<p class="actions"><button id="install" class="button filled" data-action="install"></button></p>
+</div>
+<p id="problem" class="box" hidden></p>
+<ul class="rows" id="more" hidden>
+<li id="row-kobo"><div><strong>Use Kobo's interface</strong> Inkcat stays, ready to come back</div><button class="button" data-action="kobo">Use</button></li>
+<li id="row-inkcat"><div><strong>Use Inkcat</strong> Start on Inkcat again</div><button class="button" data-action="inkcat">Use</button></li>
+<li id="row-ssh-on"><div><strong>Open SSH</strong> For developers: to work on it from a computer, or with an AI agent
+<input type="password" id="ssh-new" autocomplete="new-password" placeholder="New password, 8 or more" aria-label="New SSH password"></div><button class="button" data-action="ssh-on">Open</button></li>
+<li id="row-ssh-off"><div><strong>Close SSH</strong> It is open: a computer on your Wi-Fi can connect with the password</div><button class="button" data-action="ssh-off">Close</button></li>
+<li><div><strong>Remove Inkcat</strong> Your books, your progress and your notes stay</div><button class="button" id="remove">Remove</button></li>
+</ul>
+</section>
+
+<section id="working" hidden>
+<h1 id="step"></h1>
+<progress id="bar" max="100"></progress>
+<p>Do not unplug the Kobo, and keep this page open.</p>
+</section>
+
+<section id="done" hidden>
+<h1></h1>
+<ol></ol>
+<div id="restart" class="restart" hidden><img src="/install/restart.svg" alt="A black screen with a crossed-out power sign and three dots" width="150" height="200">
+<p><strong>The Kobo shows this screen while it works.</strong> It is normal: do not turn it off, and wait.</p></div>
+<p class="small"></p>
+<p class="actions"><button class="button back">OK</button></p>
+</section>
+
+<section id="error" hidden>
+<h1>It did not work</h1>
+<p></p>
+<p class="actions"><button class="button back">OK</button></p>
+</section>
+
+</main>
+<script type="module" src="/install/page.js"></script>

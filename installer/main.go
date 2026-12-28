@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -37,7 +38,7 @@ type job struct {
 	Text    string `json:"text"`
 	Percent int    `json:"percent"`
 	Running bool   `json:"running"`
-	Done    string `json:"done"`  // ce qui vient de finir : install, kobo, inkcat, ssh-on, ssh-off, remove
+	Done    string `json:"done"`  // ce qui vient de finir : install, install-ssh, kobo, inkcat, ssh-on, ssh-off, remove
 	Error   string `json:"error"` // en mots simples, montré tel quel
 }
 
@@ -107,9 +108,11 @@ func (a *app) start(name string, action func() error) error {
 }
 
 type order struct {
-	Action  string `json:"action"`
-	Path    string `json:"path"` // la Kobo que la page montrait
-	Version string `json:"version"`
+	Action   string `json:"action"`
+	Path     string `json:"path"` // la Kobo que la page montrait
+	Version  string `json:"version"`
+	SSH      bool   `json:"ssh"`      // avec une première install : le SSH ouvert ou fermé
+	Password string `json:"password"` // celui du SSH, quand il s'ouvre
 }
 
 func (a *app) run(o order) error {
@@ -132,6 +135,10 @@ func (a *app) run(o order) error {
 	if !r.Supported {
 		return errors.New("Inkcat only works on the Kobo Libra Colour")
 	}
+	opens := o.Action == "ssh-on" || o.Action == "install" && r.Inkcat == "" && o.SSH && !r.SSH
+	if opens && (len(o.Password) < 8 || strings.ContainsAny(o.Password, "\r\n")) {
+		return errors.New("The SSH password needs 8 characters or more")
+	}
 	switch o.Action {
 	case "install":
 		a.mutex.Lock()
@@ -145,21 +152,28 @@ func (a *app) run(o order) error {
 		if chosen == nil {
 			return errors.New("This version does not exist")
 		}
-		return a.start("install", func() error {
+		name := "install"
+		if opens {
+			name = "install-ssh"
+		}
+		return a.start(name, func() error {
 			p, err := chosen.download(a.progress)
 			if err != nil {
 				return err
 			}
-			return install(r, p, a.progress)
+			if err := install(r, p, a.progress); err != nil || r.Inkcat != "" {
+				return err
+			}
+			return useSSH(r, o.SSH, o.Password)
 		})
 	case "kobo":
 		return a.start("kobo", func() error { return useKobo(r) })
 	case "inkcat":
 		return a.start("inkcat", func() error { return useInkcat(r) })
 	case "ssh-on":
-		return a.start("ssh-on", func() error { return useSSH(r, true) })
+		return a.start("ssh-on", func() error { return useSSH(r, true, o.Password) })
 	case "ssh-off":
-		return a.start("ssh-off", func() error { return useSSH(r, false) })
+		return a.start("ssh-off", func() error { return useSSH(r, false, "") })
 	case "remove":
 		return a.start("remove", func() error { return remove(r) })
 	}

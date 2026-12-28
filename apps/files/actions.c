@@ -22,6 +22,7 @@
 #include <unistd.h>
 
 #include "files.h"
+#include "lang.h"
 #include "paths.h"
 #include "timing.h"
 #include "ui.h"
@@ -58,7 +59,7 @@ int open_local(const struct item *it, const char *path) {
         run_app("mangas", path, NULL);
         return 1;
     }
-    ui_say("Can't open this file", 1500);
+    ui_say(tr("Can't open this file"), 1500);
     return 0;
 }
 
@@ -155,15 +156,15 @@ static void default_series(const char *name, const char *folder_name, char *out,
 static int ask_series(const char *name, const char *folder_name, char *series, size_t series_size, char *dir,
                       size_t dir_size) {
     default_series(name, folder_name, series, series_size);
-    if (!ui_keyboard("Series name", series, series_size) || !series[0]) return -1;
+    if (!ui_keyboard(tr("Series name"), series, series_size) || !series[0]) return -1;
     if (strchr(series, '/') || series[0] == '.') {
-        ui_say("Not a valid name", 1500);
+        ui_say(tr("Not a valid name"), 1500);
         return -1;
     }
     mkdir(mangas_dir(), 0755);
     snprintf(dir, dir_size, "%s/%s", mangas_dir(), series);
     if (mkdir(dir, 0755) < 0 && errno != EEXIST) {
-        ui_say("Can't create the series folder", 1500);
+        ui_say(tr("Can't create the series folder"), 1500);
         return -1;
     }
     return 0;
@@ -171,8 +172,8 @@ static int ask_series(const char *name, const char *folder_name, char *series, s
 
 static void register_series(const char *series) {
     char text[400];
-    if (run_app("mangas", "--add", series) == 0) snprintf(text, sizeof text, "Added to Manga: %s", series);
-    else snprintf(text, sizeof text, "Copied, but Manga couldn't add %s", series);
+    if (run_app("mangas", "--add", series) == 0) snprintf(text, sizeof text, tr("Added to Manga: %s"), series);
+    else snprintf(text, sizeof text, tr("Copied, but Manga couldn't add %s"), series);
     ui_say(text, 1500);
 }
 
@@ -184,20 +185,20 @@ static void add_book(const struct item *it, const char *path) {
     char real[PATH_MAX], target[PATH_MAX];
     if (!realpath(path, real)) snprintf(real, sizeof real, "%s", path);
     if (in_books_library(real)) {
-        ui_say("Already in Books", 1500);
+        ui_say(tr("Already in Books"), 1500);
         return;
     }
     mkdir(books_dir(), 0755);
     snprintf(target, sizeof target, "%s/%s", books_dir(), it->name);
     if (file_size(target) == it->size) {
-        ui_say("Already in Books", 1500);
+        ui_say(tr("Already in Books"), 1500);
         return;
     }
     free_path(books_dir(), it->name, target, sizeof target);
-    ui_message("Copying…");
+    ui_message(tr("Copying…"));
     int ok = copy_file(real, target) == 0;
     ui_message_hide();
-    ui_say(ok ? "Added to Books" : "Copy failed", 1500);
+    ui_say(ok ? tr("Added to Books") : tr("Copy failed"), 1500);
 }
 
 static void add_manga(const struct item *it, const char *path) {
@@ -222,11 +223,11 @@ static void add_manga(const struct item *it, const char *path) {
     if (ask_series(it->name, folder_name, series, sizeof series, dir, sizeof dir) < 0) return;
     char target[PATH_MAX];
     free_path(dir, it->name, target, sizeof target);
-    ui_message("Copying…");
+    ui_message(tr("Copying…"));
     int ok = (it->folder ? copy_folder(real, target) : copy_file(real, target)) == 0;
     ui_message_hide();
     if (!ok) {
-        ui_say("Copy failed", 1500);
+        ui_say(tr("Copy failed"), 1500);
         return;
     }
     register_series(series);
@@ -237,7 +238,7 @@ static int rename_item(const struct item *it, const char *path) {
     snprintf(name, sizeof name, "%s", it->name);
     if (!ui_keyboard("New name", name, sizeof name) || !name[0] || !strcmp(name, it->name)) return 0;
     if (strchr(name, '/') || name[0] == '.') {
-        ui_say("Not a valid name", 1500);
+        ui_say(tr("Not a valid name"), 1500);
         return 0;
     }
     char target[PATH_MAX];
@@ -245,11 +246,11 @@ static int rename_item(const struct item *it, const char *path) {
     char *slash = strrchr(target, '/');
     snprintf(slash + 1, sizeof target - (slash + 1 - target), "%s", name);
     if (access(target, F_OK) == 0) {
-        ui_say("This name is already taken", 1500);
+        ui_say(tr("This name is already taken"), 1500);
         return 0;
     }
     if (rename(path, target) < 0) {
-        ui_say("Rename failed", 1500);
+        ui_say(tr("Rename failed"), 1500);
         return 0;
     }
     return 1;
@@ -257,10 +258,10 @@ static int rename_item(const struct item *it, const char *path) {
 
 static int delete_item(const struct item *it, const char *path) {
     char question[400];
-    snprintf(question, sizeof question, "Delete %s?", it->name);
-    if (!ui_confirm(question, "Delete", "Cancel")) return 0;
+    snprintf(question, sizeof question, tr("Delete %s?"), it->name);
+    if (!ui_confirm(question, tr("Delete"), tr("Cancel"))) return 0;
     int ok = it->folder ? nftw(path, remove_entry, 16, FTW_DEPTH | FTW_PHYS) == 0 : unlink(path) == 0;
-    if (!ok) ui_say("Delete failed", 1500);
+    if (!ok) ui_say(tr("Delete failed"), 1500);
     return 1;
 }
 
@@ -282,7 +283,7 @@ int local_actions(const struct item *it, const char *path) {
     if (it->kind == KIND_BOOK || it->kind == KIND_MANGA) acts[n++] = ACT_ADD;
     acts[n++] = ACT_RENAME;
     acts[n++] = ACT_DELETE;
-    for (int i = 0; i < n; i++) labels[i] = action_names[acts[i]];
+    for (int i = 0; i < n; i++) labels[i] = tr(action_names[acts[i]]);
     int chosen = choose(it->name, labels, n);
     if (chosen < 0) return ACTION_NONE;
     switch (acts[chosen]) {
@@ -314,15 +315,15 @@ static void show_progress(long long done, long long total, void *arg) {
     if (now_ms() - p->last_ms < 1000) return;
     p->last_ms = now_ms();
     char text[100];
-    if (total > 0) snprintf(text, sizeof text, "Downloading… %lld%%", done * 100 / total);
-    else snprintf(text, sizeof text, "Downloading… %.1f MB", done / (1024.0 * 1024));
+    if (total > 0) snprintf(text, sizeof text, tr("Downloading… %lld%%"), done * 100 / total);
+    else snprintf(text, sizeof text, tr("Downloading… %.1f MB"), done / (1024.0 * 1024));
     ui_message(text);
 }
 
 // Télécharge le fichier dans path. 0 si ok (sinon le message a été montré).
 static int download(const struct drive *d, const struct item *it, const char *path) {
     struct progress p = {now_ms()};
-    ui_message("Downloading…");
+    ui_message(tr("Downloading…"));
     int result = dav_download(d, it->url, path, show_progress, &p);
     ui_message_hide();
     if (result < 0) ui_say(dav_error, 1500);
@@ -350,14 +351,14 @@ static void download_to_library(const struct drive *d, const struct item *it, co
     }
     const char *where = it->kind == KIND_BOOK ? "Books" : it->kind == KIND_MANGA ? "Mangas" : "Downloads";
     char text[300];
-    if (already) snprintf(text, sizeof text, "Already in %s", where);
-    else snprintf(text, sizeof text, add ? "Added to %s" : "Saved in %s", where);
+    if (already) snprintf(text, sizeof text, tr("Already in %s"), where);
+    else snprintf(text, sizeof text, add ? tr("Added to %s") : tr("Saved in %s"), where);
     ui_say(text, 1500);
 }
 
 int open_remote(const struct drive *d, const struct item *it) {
     if (it->kind != KIND_BOOK && it->kind != KIND_MANGA) {
-        ui_say("Can't open this file", 1500);
+        ui_say(tr("Can't open this file"), 1500);
         return 0;
     }
     char path[PATH_MAX];
@@ -379,7 +380,7 @@ int open_remote(const struct drive *d, const struct item *it) {
 
 int remote_actions(const struct drive *d, const struct item *it, const char *folder_name) {
     if (it->folder) {
-        const char *labels[] = {"Open"};
+        const char *labels[] = {tr("Open")};
         return choose(it->name, labels, 1) == 0 ? ACTION_ENTER : ACTION_NONE;
     }
     const char *labels[3];
@@ -387,7 +388,7 @@ int remote_actions(const struct drive *d, const struct item *it, const char *fol
     if (it->kind != KIND_OTHER) acts[n++] = ACT_OPEN;
     acts[n++] = ACT_DOWNLOAD;
     if (it->kind != KIND_OTHER) acts[n++] = ACT_ADD;
-    for (int i = 0; i < n; i++) labels[i] = action_names[acts[i]];
+    for (int i = 0; i < n; i++) labels[i] = tr(action_names[acts[i]]);
     int chosen = choose(it->name, labels, n);
     if (chosen < 0) return ACTION_NONE;
     if (acts[chosen] == ACT_OPEN) return open_remote(d, it) ? ACTION_CLEAN : ACTION_NONE;

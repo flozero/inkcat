@@ -1,6 +1,6 @@
-// Sous les icônes de l'accueil : « Continue reading », la dernière lecture (manga ou livre : lib/recent.h),
+// Sous les icônes de l'accueil : le prochain événement du calendrier (lib/events.h), « Continue reading », la dernière lecture (manga ou livre : lib/recent.h),
 // puis les séries qui ont de nouveaux chapitres, arrivés depuis qu'on a ouvert leur page (« 2 new chapters »).
-// Rien de lu, rien de nouveau : rien à l'écran.
+// Rien de prévu, rien de lu, rien de nouveau : rien à l'écran.
 #pragma once
 #include "ui.h"
 

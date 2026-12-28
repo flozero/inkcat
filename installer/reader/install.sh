@@ -39,6 +39,8 @@ i=0
 while [ ! -d "$ROOT" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
 [ -d "$ROOT" ] || exit 1 # au prochain démarrage
 [ -s "$ROOT/boot.sh" ] && [ -s "$ROOT/start.sh" ] && [ -s "$ROOT/bin/home" ] || stop "Inkcat is not complete"
+# Débranchée trop tôt : des fichiers vides ou coupés. La liste vient avec la version (tools/release package).
+if [ -e "$ROOT/sums" ] && ! (cd "$ROOT" && md5sum -c sums > /dev/null 2>&1); then stop "the copy was cut, install again"; fi
 
 if grep -q KOBO_OS_BOOT "$RCS"; then
     log "startup script: already changed"

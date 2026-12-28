@@ -13,6 +13,7 @@
 #include "downloads.h"
 #include "fetch.h"
 #include "image.h"
+#include "lang.h"
 #include "power.h"
 #include "reader_menu.h"
 #include "status.h"
@@ -380,7 +381,7 @@ static void ensure_vertical(int extra) {
         }
         if (missing < 0) break;
         if (!message) {
-            ui_message("Loading…");
+            ui_message(tr("Loading…"));
             message = 1;
             want();
         }
@@ -489,7 +490,7 @@ static void need_wifi(void) {
     if (!wifi_paused()) return;
     wifi_pause(0);
     r.wifi_rests = 0;
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     for (long end = now_ms() + 15000; wifi_offline() && now_ms() < end;) sleep_ms(200);
     ui_message_hide();
 }
@@ -501,7 +502,7 @@ static int wait_page(struct page *p) {
     need_wifi();
     if (state == PAGE_FAILED) fetch_retry(p);
     want();
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     state = fetch_wait(p, 30000);
     ui_message_hide();
     return state == PAGE_READY;
@@ -522,7 +523,7 @@ static void show_page(int clean, long pressed_ms) {
         draw_page(rgb, width, height);
     } else {
         ui_clear();
-        ui_text_center((struct ui_rect){0, 0, screen.width, screen.height}, ready ? "Unreadable page" : "Page not found",
+        ui_text_center((struct ui_rect){0, 0, screen.width, screen.height}, ready ? tr("Unreadable page") : tr("Page not found"),
                        UI_TEXT, 1, BLACK);
     }
     r.content = fit_rect(width, height);
@@ -586,13 +587,13 @@ static int open_chapter(int index, int page, int position) {
         r.next = (struct pages){0};
     } else {
         if (!on_device(index)) need_wifi();
-        ui_message("Loading…");
+        ui_message(tr("Loading…"));
         int result = downloads_pages(r.src, &r.entry->series, &r.chapters->items[index], &pages);
         ui_message_hide();
         if (result < 0) {
             pages_free(&pages);
             char text[300];
-            snprintf(text, sizeof text, "Chapter unavailable: %s", source_error);
+            snprintf(text, sizeof text, tr("Chapter unavailable: %s"), source_error);
             ui_say(text, 1800);
             return -1;
         }
@@ -619,11 +620,11 @@ static int open_chapter(int index, int page, int position) {
 static int change_chapter(int direction) {
     int index = r.index + direction;
     if (index < 0) {
-        ui_say("This is the first chapter", 1800);
+        ui_say(tr("This is the first chapter"), 1800);
         return -1;
     }
     if (index >= r.chapters->count) {
-        ui_say("This is the last chapter", 1800);
+        ui_say(tr("This is the last chapter"), 1800);
         return -1;
     }
     if (direction > 0) mark_read();
@@ -850,13 +851,13 @@ static void draw_end(void) {
     int has_next = r.index + 1 < r.chapters->count;
     char text[300];
     ui_fill((struct ui_rect){0, 0, screen.width, screen.height}, WHITE);
-    snprintf(text, sizeof text, "End of %s", r.chapters->items[r.index].name);
+    snprintf(text, sizeof text, tr("End of %s"), r.chapters->items[r.index].name);
     text_centered(560, text, big, 1);
-    if (has_next) snprintf(text, sizeof text, "Next: %s", r.chapters->items[r.index + 1].name);
-    else snprintf(text, sizeof text, "No next chapter yet");
+    if (has_next) snprintf(text, sizeof text, tr("Next: %s"), r.chapters->items[r.index + 1].name);
+    else snprintf(text, sizeof text, tr("No next chapter yet"));
     text_centered(560 + big + 48, text, UI_TEXT, 0);
     // Les indications, en colonne centrée : l'icône du bouton, puis ce qu'il fait.
-    const char *hints[2] = {"Forward: next chapter", "Back: return to the chapter"};
+    const char *hints[2] = {tr("Forward: next chapter"), tr("Back: return to the chapter")};
     int first = has_next ? 0 : 1, width = 0;
     for (int k = first; k < 2; k++) {
         int w = ui_text_width(hints[k], UI_TEXT, 0);
@@ -867,7 +868,7 @@ static void draw_end(void) {
         button_icon(x, y, k == 0 ? 1 : -1);
         ui_text(x + 64 + 32, y + (64 - UI_TEXT) / 2, hints[k], UI_TEXT, 0, BLACK);
     }
-    ui_button(again_rect(), "Read again", UI_PLAIN);
+    ui_button(again_rect(), tr("Read again"), UI_PLAIN);
 }
 
 // Montre l'écran de fin, comme une page qui tourne (du noir et blanc : rien à préparer). Le chapitre est lu.
@@ -928,7 +929,7 @@ static void turn(int direction, long pressed_ms) {
 // Attend que l'image i de la bande soit là (sa hauteur connue).
 static void ensure_known(int i) {
     if (i < 0 || i >= r.pages.count || strip_known(i)) return;
-    ui_message("Loading…");
+    ui_message(tr("Loading…"));
     want();
     while (!strip_known(i)) {
         fetch_wait(&r.pages.items[i], 1000);
@@ -987,13 +988,13 @@ static void open_menu(void) {
     char info[160];
     int page = current_page() + 1;
     if (page > r.pages.count) page = r.pages.count;
-    snprintf(info, sizeof info, "%.60s · page %d of %d", r.entry->series.title, page, r.pages.count);
+    snprintf(info, sizeof info, tr("%.60s · page %d of %d"), r.entry->series.title, page, r.pages.count);
     struct reader_menu *m = &r.menu;
     *m = (struct reader_menu){.title = r.chapters->items[r.index].name, .info = info, .zoom = zoom_percent() - 100,
                               .view = r.view, .previous = r.index > 0, .next = r.index + 1 < r.chapters->count};
     if (reader_back_label) { // les boutons des mangas, avec un autre retour
-        m->items[0] = (struct reader_menu_item){"Previous chapter", READER_MENU_PREVIOUS};
-        m->items[1] = (struct reader_menu_item){"Next chapter", READER_MENU_NEXT};
+        m->items[0] = (struct reader_menu_item){tr("Previous chapter"), READER_MENU_PREVIOUS};
+        m->items[1] = (struct reader_menu_item){tr("Next chapter"), READER_MENU_NEXT};
         m->items[2] = (struct reader_menu_item){reader_back_label, READER_MENU_BACK};
     }
     struct ui_rect area = reader_menu_draw(m);

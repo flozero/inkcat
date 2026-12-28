@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "games.h"
+#include "lang.h"
 #include "timing.h"
 
 #define PEGS 4
@@ -168,19 +169,19 @@ static int filled(const int *pegs) {
 }
 
 static void draw_secret_buttons(const int *pegs) {
-    ui_button(bottom_button(LEFT_BUTTON), "Clear", UI_PLAIN);
-    ui_button(bottom_button(RIGHT_BUTTON), "Hide it", filled(pegs) == PEGS ? UI_FILLED : UI_DISABLED);
+    ui_button(bottom_button(LEFT_BUTTON), tr("game|Clear"), UI_PLAIN);
+    ui_button(bottom_button(RIGHT_BUTTON), tr("Hide it"), filled(pegs) == PEGS ? UI_FILLED : UI_DISABLED);
 }
 
 // Le joueur setter choisit le code. 0 : fait, 1 : la croix.
 static int choose_code(int setter) {
     int pegs[PEGS] = {-1, -1, -1, -1};
     char title[64];
-    snprintf(title, sizeof title, "Player %d: hide a code", setter + 1);
+    snprintf(title, sizeof title, tr("Player %d: hide a code"), setter + 1);
     ui_clear();
     draw_header(title);
     ui_text_wrap((struct ui_rect){UI_MARGIN, 220, screen.width - 2 * UI_MARGIN, 200},
-                 "Pick 4 colours below, repeats allowed. Tap a slot to empty it.", UI_TEXT, 0, 3, BLACK);
+                 tr("Pick 4 colours below, repeats allowed. Tap a slot to empty it."), UI_TEXT, 0, 3, BLACK);
     draw_secret_row(pegs);
     draw_palette();
     draw_secret_buttons(pegs);
@@ -197,11 +198,11 @@ static int choose_code(int setter) {
             int i = (e.x - (secret_x(0) - 120)) / 240;
             if (i >= 0 && i < PEGS && pegs[i] >= 0) pegs[i] = -1, changed = 1;
         } else if (ui_inside(bottom_button(LEFT_BUTTON), e.x, e.y) && filled(pegs)) {
-            port_press(bottom_button(LEFT_BUTTON), "Clear");
+            port_press(bottom_button(LEFT_BUTTON), tr("game|Clear"));
             for (int i = 0; i < PEGS; i++) pegs[i] = -1;
             changed = 1;
         } else if (ui_inside(bottom_button(RIGHT_BUTTON), e.x, e.y) && filled(pegs) == PEGS) {
-            port_press(bottom_button(RIGHT_BUTTON), "Hide it");
+            port_press(bottom_button(RIGHT_BUTTON), tr("Hide it"));
             memcpy(code, pegs, sizeof code);
             return 0;
         }
@@ -261,14 +262,14 @@ static void draw_legend(void) {
     ui_fill(r, WHITE);
     int cy = r.y + r.h / 2;
     draw_mark(UI_MARGIN + 14, cy, 14, 1);
-    ui_text(UI_MARGIN + 40, cy - UI_TEXT_SMALL / 2 - 4, "right colour, right place", UI_TEXT_SMALL, 0, BLACK);
+    ui_text(UI_MARGIN + 40, cy - UI_TEXT_SMALL / 2 - 4, tr("right colour, right place"), UI_TEXT_SMALL, 0, BLACK);
     draw_mark(UI_MARGIN + 560, cy, 14, 0);
-    ui_text(UI_MARGIN + 586, cy - UI_TEXT_SMALL / 2 - 4, "right colour, wrong place", UI_TEXT_SMALL, 0, BLACK);
+    ui_text(UI_MARGIN + 586, cy - UI_TEXT_SMALL / 2 - 4, tr("right colour, wrong place"), UI_TEXT_SMALL, 0, BLACK);
 }
 
 static void draw_search_buttons(void) {
-    ui_button(bottom_button(LEFT_BUTTON), "Undo", filled(guesses[row]) ? UI_PLAIN : UI_DISABLED);
-    ui_button(bottom_button(RIGHT_BUTTON), "Check", filled(guesses[row]) == PEGS ? UI_FILLED : UI_DISABLED);
+    ui_button(bottom_button(LEFT_BUTTON), tr("Undo"), filled(guesses[row]) ? UI_PLAIN : UI_DISABLED);
+    ui_button(bottom_button(RIGHT_BUTTON), tr("Check"), filled(guesses[row]) == PEGS ? UI_FILLED : UI_DISABLED);
 }
 
 static struct ui_rect buttons_rect(void) {
@@ -302,11 +303,11 @@ static int search(const char *title, int flash) {
             for (int i = 0; i < PEGS; i++)
                 if (abs(e.x - slot_x(i)) <= 60 && g[i] >= 0) g[i] = -1, changed = 1;
         } else if (ui_inside(bottom_button(LEFT_BUTTON), e.x, e.y) && filled(g)) {
-            port_press(bottom_button(LEFT_BUTTON), "Undo");
+            port_press(bottom_button(LEFT_BUTTON), tr("Undo"));
             for (int i = PEGS - 1; i >= 0 && !changed; i--)
                 if (g[i] >= 0) g[i] = -1, changed = 1;
         } else if (ui_inside(bottom_button(RIGHT_BUTTON), e.x, e.y) && filled(g) == PEGS) {
-            port_press(bottom_button(RIGHT_BUTTON), "Check");
+            port_press(bottom_button(RIGHT_BUTTON), tr("Check"));
             score(g, &exact[row], &near[row]);
             row++;
             draw_row(row - 1);
@@ -329,12 +330,12 @@ static int search(const char *title, int flash) {
 
 // Le code, montré à la fin.
 static void draw_code(struct ui_rect area) {
-    ui_text_center((struct ui_rect){area.x, area.y + 40, area.w, UI_TEXT}, "The code", UI_TEXT, 1, BLACK);
+    ui_text_center((struct ui_rect){area.x, area.y + 40, area.w, UI_TEXT}, tr("The code"), UI_TEXT, 1, BLACK);
     for (int i = 0; i < PEGS; i++)
         draw_peg(area.x + area.w / 2 + (2 * i - (PEGS - 1)) * 110, area.y + 220, 80, code[i]);
     char names[64] = "";
     for (int i = 0; i < PEGS; i++) {
-        strcat(names, colour_names[code[i]]);
+        strcat(names, tr(colour_names[code[i]]));
         if (i < PEGS - 1) strcat(names, ", ");
     }
     ui_text_center((struct ui_rect){area.x, area.y + 340, area.w, UI_TEXT_SMALL}, names, UI_TEXT_SMALL, 0, BLACK);
@@ -352,16 +353,16 @@ static struct ui_rect mode_button(int solo) {
 static int choose_mode(void) {
     ui_clear();
     close_icon(PORT_CLOSE);
-    ui_text(UI_MARGIN, 180, "Colour Code", 112, 1, BLACK);
+    ui_text(UI_MARGIN, 180, tr("Colour Code"), 112, 1, BLACK);
     ui_text_wrap((struct ui_rect){UI_MARGIN, 340, screen.width - 2 * UI_MARGIN, 200},
-                 "Find the hidden code of 4 colours in 10 tries. Repeats are allowed.", UI_TEXT, 0, 3, BLACK);
+                 tr("Find the hidden code of 4 colours in 10 tries. Repeats are allowed."), UI_TEXT, 0, 3, BLACK);
     for (int c = 0; c < COLOURS; c++) {
         int cx = palette_x(c);
         draw_peg(cx, 620, PALETTE_R, c);
-        ui_text_center((struct ui_rect){cx - 90, 700, 180, UI_TEXT_SMALL}, colour_names[c], UI_TEXT_SMALL, 0, BLACK);
+        ui_text_center((struct ui_rect){cx - 90, 700, 180, UI_TEXT_SMALL}, tr(colour_names[c]), UI_TEXT_SMALL, 0, BLACK);
     }
-    ui_button(mode_button(0), "Two players", UI_FILLED);
-    ui_button(mode_button(1), "Solo (random code)", UI_PLAIN);
+    ui_button(mode_button(0), tr("Two players"), UI_FILLED);
+    ui_button(mode_button(1), tr("Solo (random code)"), UI_PLAIN);
     port_show_flash();
     for (;;) {
         struct ui_event e;
@@ -369,7 +370,7 @@ static int choose_mode(void) {
         if (ui_inside(PORT_CLOSE, e.x, e.y)) return -1;
         for (int solo = 0; solo < 2; solo++) {
             if (!ui_inside(mode_button(solo), e.x, e.y)) continue;
-            port_press(mode_button(solo), solo ? "Solo (random code)" : "Two players");
+            port_press(mode_button(solo), solo ? tr("Solo (random code)") : tr("Two players"));
             return solo;
         }
     }
@@ -385,25 +386,25 @@ int colourcode_play(void) {
         if (solo) {
             random_code();
         } else {
-            snprintf(title, sizeof title, "Player %d: hide a code", setter + 1);
-            snprintf(line, sizeof line, "Pass the reader to Player %d. Player %d, look away.", setter + 1, breaker + 1);
+            snprintf(title, sizeof title, tr("Player %d: hide a code"), setter + 1);
+            snprintf(line, sizeof line, tr("Pass the reader to Player %d. Player %d, look away."), setter + 1, breaker + 1);
             if (pass_screen(title, line) || choose_code(setter)) return 0;
-            snprintf(title, sizeof title, "Player %d: crack the code", breaker + 1);
-            snprintf(line, sizeof line, "Pass the reader to Player %d.", breaker + 1);
+            snprintf(title, sizeof title, tr("Player %d: crack the code"), breaker + 1);
+            snprintf(line, sizeof line, tr("Pass the reader to Player %d."), breaker + 1);
             if (pass_screen(title, line)) return 0;
         }
-        if (solo) snprintf(title, sizeof title, "Crack the code");
-        else snprintf(title, sizeof title, "Player %d: crack the code", breaker + 1);
+        if (solo) snprintf(title, sizeof title, tr("Crack the code"));
+        else snprintf(title, sizeof title, tr("Player %d: crack the code"), breaker + 1);
         int found = search(title, solo);
         if (found < 0) return 0;
         if (found) {
-            if (solo) snprintf(title, sizeof title, "You cracked it!");
-            else snprintf(title, sizeof title, "Player %d cracks it!", breaker + 1);
-            snprintf(line2, sizeof line2, "In %d tr%s.", row, row == 1 ? "y" : "ies");
+            if (solo) snprintf(title, sizeof title, tr("You cracked it!"));
+            else snprintf(title, sizeof title, tr("Player %d cracks it!"), breaker + 1);
+            snprintf(line2, sizeof line2, tr_count(row, "In %d try.", "In %d tries."), row);
         } else {
-            if (solo) snprintf(title, sizeof title, "Out of tries");
-            else snprintf(title, sizeof title, "Player %d wins!", setter + 1);
-            snprintf(line2, sizeof line2, "%s", solo ? "Better luck next time." : "The code held for 10 tries.");
+            if (solo) snprintf(title, sizeof title, tr("Out of tries"));
+            else snprintf(title, sizeof title, tr("Player %d wins!"), setter + 1);
+            snprintf(line2, sizeof line2, "%s", solo ? tr("Better luck next time.") : tr("The code held for 10 tries."));
         }
         sleep_ms(800); // le temps de voir le dernier essai
         if (end_screen(title, line2, NULL, draw_code)) return 0;

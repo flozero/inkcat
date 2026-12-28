@@ -14,6 +14,7 @@
 
 #include "backup_files.h"
 #include "json_file.h"
+#include "lang.h"
 #include "net.h"
 #include "paths.h"
 #include "server.h"
@@ -35,7 +36,7 @@ const char *backup_error(void) {
 static int fail(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    vsnprintf(error, sizeof error, format, args);
+    vsnprintf(error, sizeof error, tr(format), args);
     va_end(args);
     return -1;
 }

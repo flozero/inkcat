@@ -2,7 +2,9 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"errors"
+	"hash/crc32"
 	"io"
 	"log"
 	"os"
@@ -43,12 +45,37 @@ func write(path string, content io.Reader) error {
 		os.Remove(path + ".part")
 		return err
 	}
-	return os.Rename(path+".part", path)
+	if err := os.Rename(path+".part", path); err != nil {
+		return err
+	}
+	if folder, err := os.Open(filepath.Dir(path)); err == nil { // le nouveau nom aussi (Windows ne sait pas : il écrit tout de suite)
+		folder.Sync()
+		folder.Close()
+	}
+	return nil
+}
+
+// boot.sh est entier : sa dernière ligne est là. Débranchée pendant une copie, il a pu rester vide.
+func complete(r *reader) bool {
+	data, err := os.ReadFile(r.inkcat("boot.sh"))
+	return err == nil && bytes.Contains(data, []byte("\n# fin de boot.sh"))
+}
+
+// Le même fichier est déjà là : ne pas le réécrire, une coupure pourrait le vider.
+func same(file *zip.File, path string) bool {
+	here, err := os.ReadFile(path)
+	if err != nil || uint64(len(here)) != file.UncompressedSize64 {
+		return false
+	}
+	return crc32.ChecksumIEEE(here) == file.CRC32
 }
 
 func setFlag(path string) error { return write(path, strings.NewReader("")) }
 
 func unpack(file *zip.File, path string) error {
+	if same(file, path) {
+		return nil
+	}
 	content, err := file.Open()
 	if err != nil {
 		return err
@@ -59,10 +86,10 @@ func unpack(file *zip.File, path string) error {
 
 // Copie une version. L'ordre compte : débranchée à n'importe quel moment, la Kobo démarre toujours, sur ce qu'elle
 // avait avant.
-//   - Inkcat n'y est pas (ou n'a pas marché) : tout, puis boot.sh (sans lui, le rcS changé lance l'interface de Kobo), puis KoboRoot.tgz ;
+//   - Inkcat n'y est pas (ou n'a pas marché, ou son boot.sh n'est pas entier) : tout, puis boot.sh (sans lui, le rcS changé lance l'interface de Kobo), puis KoboRoot.tgz ;
 //   - Inkcat y est : comme une mise à jour, dans update/next ; boot.sh la mettra en place, et garde celle d'avant.
 func install(r *reader, p *inkcatPackage, progress func(string, int)) error {
-	present := exists(r.inkcat("boot.sh")) && exists(r.inkcat("start.sh")) && r.Trouble == ""
+	present := complete(r) && exists(r.inkcat("start.sh")) && r.Trouble == ""
 	for _, name := range []string{"trial", "undo", "failed", "install-next", "install-previous"} {
 		if present && exists(r.inkcat("update/"+name)) {
 			return errBusy
@@ -156,9 +183,20 @@ func useInkcat(r *reader) error {
 	return nil
 }
 
-// Le SSH de Kobo (/etc/init.d/ssh) : il s'ouvre au démarrage si .kobo/ssh-enabled est là, et demande un mot de passe à
-// la première connexion. Fermé, puis rouvert, il en demande un nouveau.
-func useSSH(r *reader, on bool) error {
+// Le SSH de Kobo (/etc/init.d/ssh) : il s'ouvre au démarrage si .kobo/ssh-enabled est là. Le mot de passe, dans
+// .kobo/ssh-password, est mis puis effacé au démarrage (tools/boot/start.sh). Fermé, il est oublié.
+func useSSH(r *reader, on bool, password string) error {
+	secret := r.kobo("ssh-password")
+	if on && password != "" {
+		if err := write(secret, strings.NewReader(password+"\n")); err != nil {
+			return failed(err)
+		}
+	}
+	if !on {
+		if err := removeAll(secret); err != nil {
+			return failed(err)
+		}
+	}
 	from, to := r.kobo("ssh-enabled"), r.kobo("ssh-disabled")
 	if on {
 		from, to = to, from
@@ -180,7 +218,7 @@ func remove(r *reader) error {
 			return failed(err)
 		}
 	}
-	if err := removeAll(r.inkcat("boot.sh")); err != nil {
+	if err := removeAll(r.kobo("ssh-password"), r.inkcat("boot.sh")); err != nil {
 		return failed(err)
 	}
 	entries, err := os.ReadDir(r.inkcat(""))

@@ -1,4 +1,4 @@
-# Le site de Inkcat : des fichiers statiques, sans code (Cloudflare Workers, « static assets »).
+# Le site de Inkcat : des fichiers statiques, sans code sur le serveur (Cloudflare Workers, « static assets »).
 # Pas encore en ligne. Le jour venu, d'ici : npx wrangler deploy
 # Le domaine se branche ensuite à la main (Workers > inkcat-site > Settings > Domains & Routes).
 name = "inkcat-site"

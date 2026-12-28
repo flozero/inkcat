@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "grid.h"
+#include "lang.h"
 #include "screens.h"
 #include "timing.h"
 #include "ui.h"
@@ -110,7 +111,7 @@ static void draw_group(int slot) {
     g->drawn = state + 1;
     ui_text_fit(UI_MARGIN, r.y, screen.width - 2 * UI_MARGIN, g->name, UI_TEXT, 1, BLACK);
     memset(&g->grid, 0, sizeof g->grid);
-    const char *line = state == WAITING ? "Searching…" : state == FAILED ? "Failed" : g->count == 0 ? "No results" : NULL;
+    const char *line = state == WAITING ? tr("Searching…") : state == FAILED ? tr("Failed") : g->count == 0 ? tr("No results") : NULL;
     if (line) {
         ui_text(UI_MARGIN, r.y + HEADER, line, UI_TEXT_SMALL, 0, BLACK);
         return;
@@ -132,7 +133,7 @@ static void draw(void) {
     snprintf(title, sizeof title, "« %s »", job.query);
     ui_title_bar(title, NULL);
     if (job.count == 0) {
-        ui_text_wrap((struct ui_rect){UI_MARGIN, TOP + 120, screen.width - 2 * UI_MARGIN, 200}, "No source to search",
+        ui_text_wrap((struct ui_rect){UI_MARGIN, TOP + 120, screen.width - 2 * UI_MARGIN, 200}, tr("No source to search"),
                      UI_TEXT, 0, 0, BLACK);
         return;
     }
@@ -179,7 +180,7 @@ static int hit(int x, int y, int *slot) {
 void global_search_screen(const struct remote_source *sources, int count, const char *query) {
     page = 0;
     if (start(sources, count, query) < 0) {
-        ui_message("Out of memory");
+        ui_message(tr("Out of memory"));
         sleep_ms(1500);
         ui_message_hide();
         return;

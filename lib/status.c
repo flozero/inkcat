@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "lang.h"
 #include "settings.h"
 #include "timing.h"
 #include "wifi.h"
@@ -15,11 +16,21 @@ static const char *days[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursd
 static const char *months[] = {"January", "February", "March", "April", "May", "June", "July",
                                "August", "September", "October", "November", "December"};
 
+void status_day(int year, int month, int day, int full, char *out, size_t size) {
+    struct tm t = {.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = 12, .tm_isdst = -1};
+    mktime(&t); // le jour de la semaine
+    char name[16];
+    snprintf(name, sizeof name, "%s", tr(months[t.tm_mon]));
+    if (lang_french()) name[0] |= 32; // la minuscule : « Samedi 19 décembre »
+    if (full) snprintf(out, size, tr("%s, %s %d"), tr(days[t.tm_wday]), name, t.tm_mday); // Saturday, December 19
+    else snprintf(out, size, "%s", tr(days[t.tm_wday]));
+}
+
 void status_date(char *date, int date_size, char *clock, int clock_size) {
     time_t now = time(NULL);
     struct tm t;
     localtime_r(&now, &t); // le fuseau : /etc/localtime (Toronto sur la liseuse)
-    snprintf(date, date_size, "%s, %s %d", days[t.tm_wday], months[t.tm_mon], t.tm_mday); // Saturday, December 19
+    status_day(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, 1, date, (size_t)date_size);
     snprintf(clock, clock_size, "%02d:%02d", t.tm_hour, t.tm_min);
 }
 

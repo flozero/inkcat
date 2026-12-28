@@ -7,6 +7,7 @@
 #include "buttons.h"
 #include "display.h"
 #include "download_status.h"
+#include "lang.h"
 #include "settings.h"
 #include "status_bar.h"
 #include "status.h"
@@ -68,11 +69,11 @@ static void draw_switch(struct ui_rect panel, int row) {
     ui_fill(r, WHITE);
     if (row == ROW_AUTO) {
         int top = r.y + (r.h - UI_TEXT - 8 - UI_TEXT_SMALL) / 2;
-        ui_text(r.x, top, "Auto warmth", UI_TEXT, 0, BLACK);
-        ui_text(r.x, top + UI_TEXT + 8, "Warmer in the evening", UI_TEXT_SMALL, 0, BLACK);
+        ui_text(r.x, top, tr("Auto warmth"), UI_TEXT, 0, BLACK);
+        ui_text(r.x, top + UI_TEXT + 8, tr("Warmer in the evening"), UI_TEXT_SMALL, 0, BLACK);
         ui_toggle(r, light_auto());
     } else {
-        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, "Swap page buttons", UI_TEXT, 0, BLACK);
+        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, tr("Swap page buttons"), UI_TEXT, 0, BLACK);
         ui_toggle(r, buttons_swapped());
     }
     ui_pressable_as(r, (struct ui_rect){r.x - UI_GAP / 2, r.y, r.w + UI_GAP, r.h}, UI_RADIUS);
@@ -91,7 +92,7 @@ static int choice_current(int row) {
 
 static struct ui_rect choices_rect(struct ui_rect panel, int row) {
     struct ui_rect r = control_row(panel, row);
-    int label = ui_text_width("Display", UI_TEXT, 0) + UI_GAP;
+    int label = ui_text_width(tr("Display"), UI_TEXT, 0) + UI_GAP;
     return (struct ui_rect){r.x + label, r.y, r.w - label, r.h};
 }
 
@@ -104,10 +105,10 @@ static struct ui_rect choice_rect(struct ui_rect panel, int row, int k) {
 static void draw_choices(struct ui_rect panel, int row) {
     struct ui_rect r = control_row(panel, row);
     ui_fill(r, WHITE);
-    ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, row == ROW_DISPLAY ? "Display" : "Colour", UI_TEXT, 0, BLACK);
+    ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, row == ROW_DISPLAY ? tr("Display") : tr("Colour"), UI_TEXT, 0, BLACK);
     ui_frame_round(choices_rect(panel, row), UI_RADIUS + 4, UI_STROKE, BLACK);
     const char *const *names = row == ROW_DISPLAY ? display_mode_names : display_colour_names;
-    for (int k = 0; k < choice_count(row); k++) ui_option(choice_rect(panel, row, k), names[k], k == choice_current(row));
+    for (int k = 0; k < choice_count(row); k++) ui_option(choice_rect(panel, row, k), tr(names[k]), k == choice_current(row));
 }
 
 // Le curseur de la lumière (0) ou de la chaleur (1) ; l'icône est à sa gauche.
@@ -299,7 +300,7 @@ static int reconnecting;
 static void draw_wifi_popup(struct ui_rect popup, struct ui_rect more) {
     int on = wifi_enabled();
     ui_modal(popup);
-    ui_modal_header(popup, "Wi-Fi", NULL, UI_TOUCH);
+    ui_modal_header(popup, tr("Wi-Fi"), NULL, UI_TOUCH);
     struct ui_rect toggle = wifi_toggle_rect(popup);
     ui_toggle((struct ui_rect){toggle.x, popup.y + PAD, toggle.w, UI_TEXT_TITLE}, on);
     ui_pressable_as(toggle, (struct ui_rect){toggle.x, popup.y + PAD - 4, toggle.w, 56}, 28);
@@ -310,11 +311,11 @@ static void draw_wifi_popup(struct ui_rect popup, struct ui_rect more) {
         draw_network(row, ssid, status_wifi(), 1, 0, 0, 0);
     } else {
         icon_wifi(row.x + UI_ICON / 2, row.y + row.h / 2, 0, BLACK);
-        const char *state = !on ? "Off" : wifi_paused() ? "Paused while reading" : reconnecting ? "Reconnecting…" : "Not connected";
+        const char *state = !on ? tr("Off") : wifi_paused() ? tr("Paused while reading") : reconnecting ? tr("Reconnecting…") : tr("Not connected");
         ui_text(row.x + UI_ICON + UI_GAP, row.y + (row.h - UI_TEXT) / 2, state, UI_TEXT, 0, BLACK);
     }
-    ui_button(wifi_half(popup, 0), "Reconnect", on ? UI_PLAIN : UI_DISABLED);
-    ui_button(more, "Other networks", on ? UI_PLAIN : UI_DISABLED);
+    ui_button(wifi_half(popup, 0), tr("Reconnect"), on ? UI_PLAIN : UI_DISABLED);
+    ui_button(more, tr("Other networks"), on ? UI_PLAIN : UI_DISABLED);
 }
 
 int wifi_popup(int top) {
@@ -382,9 +383,9 @@ int usb_popup(int top) {
     uint32_t *under = ui_save(area);
     ui_modal(popup);
     int ready = usb_data_ready();
-    ui_modal_header(popup, "USB", ready ? "Connected to a computer" : "Connected to a computer · restart for Data", 0);
-    ui_button(usb_option(popup, 0), "Charge only", UI_FILLED);
-    ui_button(usb_option(popup, 1), "Data", ready ? UI_PLAIN : UI_DISABLED);
+    ui_modal_header(popup, tr("USB"), ready ? tr("Connected to a computer") : tr("Connected to a computer · restart for Data"), 0);
+    ui_button(usb_option(popup, 0), tr("Charge only"), UI_FILLED);
+    ui_button(usb_option(popup, 1), tr("Data"), ready ? UI_PLAIN : UI_DISABLED);
     ui_show(area);
     int result = -1;
     while (result < 0) {
@@ -416,11 +417,11 @@ static int draw_downloads(struct ui_rect popup) {
     struct download_status s;
     int on = download_status(&s), whole = on ? download_status_whole(&s) : 100;
     char what[300], text[64];
-    if (!on) snprintf(what, sizeof what, "All done");
-    else if (wifi_offline()) snprintf(what, sizeof what, "Waiting for wifi");
+    if (!on) snprintf(what, sizeof what, tr("All done"));
+    else if (wifi_offline()) snprintf(what, sizeof what, tr("Waiting for wifi"));
     else snprintf(what, sizeof what, "%s%s%s", s.title, s.title[0] && s.name[0] ? " · " : "", s.name);
     ui_modal(popup);
-    ui_modal_header(popup, "Downloads", what, 0);
+    ui_modal_header(popup, tr("Downloads"), what, 0);
     struct ui_rect bar = {popup.x + PAD, popup.y + PAD + UI_TEXT_TITLE + 8 + UI_TEXT_SMALL + UI_GAP, popup.w - 2 * PAD, BAR_HEIGHT};
     ui_frame_round(bar, BAR_HEIGHT / 2, UI_STROKE, BLACK);
     int filled = bar.w * whole / 100;
@@ -429,7 +430,7 @@ static int draw_downloads(struct ui_rect popup) {
     snprintf(text, sizeof text, "%d%%", whole);
     ui_text(bar.x, y, text, UI_TEXT, 1, BLACK);
     if (on) {
-        snprintf(text, sizeof text, "%d left", s.left);
+        snprintf(text, sizeof text, tr("%d left"), s.left);
         ui_text(bar.x + bar.w - ui_text_width(text, UI_TEXT, 0), y, text, UI_TEXT, 0, BLACK);
     }
     return on ? whole * 10000 + s.left : -1;
@@ -476,7 +477,7 @@ const char *clock_popup(int top) {
     ui_modal_header(popup, date, NULL, 0);
     for (int i = 0; i < count; i++) {
         buttons[i] = count == 1 ? more_rect(popup) : wifi_half(popup, i);
-        ui_button(buttons[i], labels[shown[i]], UI_PLAIN);
+        ui_button(buttons[i], tr(labels[shown[i]]), UI_PLAIN);
     }
     ui_show(area);
     int chosen = popup_wait(popup, area, under, buttons, count);
@@ -522,9 +523,9 @@ static int rows_shown(const struct wifi_page *w) {
 }
 
 static void draw_page(const struct wifi_page *w) {
-    ui_title_bar("Wi-Fi", NULL);
+    ui_title_bar(tr("Wi-Fi"), NULL);
     if (w->searching) {
-        const char *text = "Searching…";
+        const char *text = tr("Searching…");
         int width = ui_text_width(text, UI_TEXT_SMALL, 0);
         ui_text(screen.width - UI_MARGIN - width, UI_STATUS_HEIGHT + (UI_TITLE_HEIGHT - UI_TEXT_SMALL) / 2, text,
                 UI_TEXT_SMALL, 0, BLACK);
@@ -533,7 +534,7 @@ static void draw_page(const struct wifi_page *w) {
     for (int i = 0; i < rows_shown(w); i++) draw_row(w, i, 0);
     if (w->count == 0 && !w->searching) {
         struct ui_rect r = row_rect(0);
-        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, "No network found", UI_TEXT, 0, BLACK);
+        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, tr("No network found"), UI_TEXT, 0, BLACK);
     }
     ui_pager(w->page, pages(w), 0);
 }
@@ -557,17 +558,17 @@ static void join(struct wifi_page *w, int i) {
     char password[128] = "";
     if (n.secured && !wifi_known(n.ssid)) {
         char prompt[96];
-        snprintf(prompt, sizeof prompt, "Password for %s", n.ssid);
+        snprintf(prompt, sizeof prompt, tr("Password for %s"), n.ssid);
         if (!ui_keyboard(prompt, password, sizeof password)) { // annulé
             draw_row(w, i, 0);
             ui_show(row_rect(i));
             return;
         }
     }
-    ui_message("Connecting…");
+    ui_message(tr("Connecting…"));
     int ok = wifi_connect(n.ssid, password[0] ? password : NULL);
     ui_message_hide();
-    ui_say(ok ? "Connected" : "Cannot connect", 1500);
+    ui_say(ok ? tr("Connected") : tr("Cannot connect"), 1500);
     reload(w);
     draw_page(w);
     ui_show(screen_rect());

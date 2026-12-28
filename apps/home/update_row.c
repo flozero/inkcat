@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "json_file.h"
+#include "lang.h"
 #include "update.h"
 #include "version.h"
 
@@ -20,7 +21,7 @@ void update_row_draw(void) {
     cJSON *release = update_release();
     char title[100], date[UPDATE_VERSION_SIZE];
     update_short(json_text(release, "version"), date, sizeof date);
-    snprintf(title, sizeof title, "Update available  ·  %s", date);
+    snprintf(title, sizeof title, tr("Update available  ·  %s"), date);
     cJSON_Delete(release);
     ui_fill((struct ui_rect){r.x, r.y - UI_HAIRLINE, r.w, UI_HAIRLINE}, BLACK);
     ui_row(r, title, NULL);

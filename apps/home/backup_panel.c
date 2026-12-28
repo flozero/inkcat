@@ -7,6 +7,7 @@
 
 #include "backup.h"
 #include "buttons.h"
+#include "lang.h"
 #include "paths.h"
 #include "storage.h"
 #include "ui.h"
@@ -22,8 +23,8 @@ static int same_day(struct tm a, struct tm b) {
 static char *date_text(time_t date, char *out, size_t size) {
     time_t now = time(NULL), before = now - 86400;
     struct tm then = *localtime(&date), today = *localtime(&now), yesterday = *localtime(&before);
-    const char *format = same_day(then, today)            ? "Today %H:%M"
-                         : same_day(then, yesterday)      ? "Yesterday %H:%M"
+    const char *format = same_day(then, today)            ? tr("Today %H:%M")
+                         : same_day(then, yesterday)      ? tr("Yesterday %H:%M")
                          : then.tm_year == today.tm_year ? "%b %-d, %H:%M"
                                                           : "%b %-d %Y, %H:%M";
     strftime(out, size, format, &then);
@@ -33,7 +34,7 @@ static char *date_text(time_t date, char *out, size_t size) {
 char *backup_panel_last(char *out, size_t size) {
     time_t last = backup_last();
     if (last) return date_text(last, out, size);
-    snprintf(out, size, "Never");
+    snprintf(out, size, tr("Never"));
     return out;
 }
 
@@ -47,11 +48,11 @@ static struct ui_rect row_rect(int i) {
 
 static void draw_list(const struct backup *list, int count, int page) {
     ui_clear();
-    ui_title_bar("Restore", NULL);
+    ui_title_bar(tr("Restore"), NULL);
     for (int i = page * ROWS; i < count && i < (page + 1) * ROWS; i++) {
         char date[40], weight[32], detail[128];
         storage_text((long long)list[i].size, weight, sizeof weight);
-        snprintf(detail, sizeof detail, "%s%s · %s", list[i].name, list[i].mine ? " (this eReader)" : "", weight);
+        snprintf(detail, sizeof detail, "%s%s · %s", list[i].name, list[i].mine ? tr(" (this eReader)") : "", weight);
         ui_row(row_rect(i % ROWS), date_text(list[i].created, date, sizeof date), detail);
     }
     ui_pager(page, (count + ROWS - 1) / ROWS, 0);
@@ -60,16 +61,16 @@ static void draw_list(const struct backup *list, int count, int page) {
 
 static void restore(const struct backup *b) {
     char date[40], question[128];
-    snprintf(question, sizeof question, "Restore %s, %s?", b->name, date_text(b->created, date, sizeof date));
-    if (!ui_confirm(question, "Restore", "Cancel")) return;
-    ui_message("Restoring…");
+    snprintf(question, sizeof question, tr("Restore %s, %s?"), b->name, date_text(b->created, date, sizeof date));
+    if (!ui_confirm(question, tr("Restore"), tr("Cancel"))) return;
+    ui_message(tr("Restoring…"));
     int result = backup_restore(b);
     ui_message_hide();
     if (result < 0) {
         ui_say(backup_error(), 3000);
         return;
     }
-    ui_say("Restored", 1500);
+    ui_say(tr("Restored"), 1500);
     fflush(stdout);
     char home[600];
     execl(path_join(home, sizeof home, "bin", "home"), "home", (char *)NULL); // il repart avec les réglages remis
@@ -101,11 +102,11 @@ static void list_screen(const struct backup *list, int count) {
 // 1 si la liste a pris l'écran, 0 si seulement un message.
 static int choose_backup(void) {
     static struct backup list[LIST_MAX];
-    ui_message("Connecting…");
+    ui_message(tr("Connecting…"));
     int count = backup_list(list, LIST_MAX);
     ui_message_hide();
     if (count <= 0) {
-        ui_say(count < 0 ? backup_error() : "No backup yet", 2000);
+        ui_say(count < 0 ? backup_error() : tr("No backup yet"), 2000);
         return 0;
     }
     list_screen(list, count);
@@ -135,25 +136,25 @@ static struct panel layout(void) {
 
 static void draw_panel(const struct panel *p) {
     char last[40], subtitle[64], name[BACKUP_NAME];
-    snprintf(subtitle, sizeof subtitle, "Last: %s", backup_panel_last(last, sizeof last));
+    snprintf(subtitle, sizeof subtitle, tr("Last: %s"), backup_panel_last(last, sizeof last));
     ui_modal(p->box);
-    ui_modal_header(p->box, "Backup", subtitle, 0);
+    ui_modal_header(p->box, tr("Backup"), subtitle, 0);
     ui_row(p->name, backup_name(name, sizeof name), NULL);
-    ui_button(p->restore, "Restore…", UI_PLAIN);
-    ui_button(p->now, "Back up now", UI_FILLED);
+    ui_button(p->restore, tr("Restore…"), UI_PLAIN);
+    ui_button(p->now, tr("Back up now"), UI_FILLED);
 }
 
 static void rename_reader(void) {
     char name[BACKUP_NAME];
     backup_name(name, sizeof name);
-    if (ui_keyboard("Name of this eReader", name, sizeof name) && name[0]) backup_set_name(name);
+    if (ui_keyboard(tr("Name of this eReader"), name, sizeof name) && name[0]) backup_set_name(name);
 }
 
 static void back_up(void) {
-    ui_message("Backing up…");
+    ui_message(tr("Backing up…"));
     int result = backup_now();
     ui_message_hide();
-    ui_say(result < 0 ? backup_error() : result ? "Backed up" : "Already up to date", 2000);
+    ui_say(result < 0 ? backup_error() : result ? tr("Backed up") : tr("Already up to date"), 2000);
 }
 
 void backup_panel(void (*redraw)(void)) {

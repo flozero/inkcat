@@ -18,17 +18,13 @@ The same part of a book cover: Fast on the left, Best on the right.
 
 ## How Best works
 
-An e-ink dot is full of black and white particles. The screen pushes them up or down, in very short steps. To show a grey, it has to stop them halfway.
+An e-ink dot is full of black and white particles, and the screen pushes them up or down. Usually it goes through black and white first, and you see a flash.
 
-Usually, the screen picks its steps from a table: from this grey to that grey. Some modes send every dot through black and white first, and you see a flash.
-
-Best follows each dot of the screen instead. It keeps an estimate of the shade each dot really has, and of the pushes it already got. For each new page, it sends every dot straight to its new shade, in one pass of 12 steps at most.
-
-To learn what a push does, a camera filmed the screen of a reader while it received test sequences. The tools are in the [repository](https://github.com/flozero/inkcat/tree/main/tools/ink).
+Best follows each dot instead: it knows the shade the dot has, and pushes it straight to the new one. The pushes were learned by filming a screen with a camera. The tools are in the [repository](https://github.com/flozero/inkcat/tree/main/tools/ink).
 
 ## When you still see a flash
 
-Best leaves a very faint trace, and pushes add up over time. Inkcat clears them with a normal flash when you open an app, come back to the home screen, or start a new chapter. You can also touch the round arrow in the status bar.
+Best leaves very faint traces. Inkcat clears them with a flash when you open an app, come back to the home screen, or start a new chapter. You can also touch the round arrow in the status bar.
 
 ## Colour
 

@@ -14,6 +14,7 @@
 
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 #include "wordkit.h"
 
 #define MIN_LETTERS 3
@@ -123,7 +124,7 @@ static int all_found(void) {
 
 static void status_line(void) {
     char line[64];
-    snprintf(line, sizeof line, "%s: pick a letter", kit_player(!g.setter));
+    snprintf(line, sizeof line, tr("%s: pick a letter"), kit_player(!g.setter));
     kit_message(line, 0);
 }
 
@@ -166,12 +167,12 @@ static int guess_letters(void) {
     if (all_found()) {
         g.score[!g.setter]++;
         int left = LEAVES - g.fallen;
-        snprintf(line, sizeof line, "%s found it! %d %s left.", kit_player(!g.setter), left, left == 1 ? "leaf" : "leaves");
+        snprintf(line, sizeof line, tr_count(left, "%s found it! %d leaf left.", "%s found it! %d leaves left."), kit_player(!g.setter), left);
         return kit_end(line, NULL, g.score);
     }
     draw_board(1);
     display_prepare(BOARD_RECT.x, BOARD_RECT.y, BOARD_RECT.w, BOARD_RECT.h);
-    return kit_end("The last leaf fell!", NULL, g.score);
+    return kit_end(tr("The last leaf fell!"), NULL, g.score);
 }
 
 int leaf_play(void) {
@@ -186,9 +187,9 @@ int leaf_play(void) {
             letters += g.secret[i] != ' ';
         }
         char line[80];
-        snprintf(line, sizeof line, "%d %s, %d letters. Each wrong letter drops a leaf.", words,
-                 words == 1 ? "word" : "words", letters);
-        if (kit_pass(TITLE, !g.setter, line, "9 leaves on the tree. Find the secret before the last one falls.",
+        snprintf(line, sizeof line, tr_count(words, "%d word, %d letters. Each wrong letter drops a leaf.",
+                                             "%d words, %d letters. Each wrong letter drops a leaf."), words, letters);
+        if (kit_pass(TITLE, !g.setter, line, tr("9 leaves on the tree. Find the secret before the last one falls."),
                      NULL)) {
             return 0;
         }

@@ -8,6 +8,7 @@
 
 #include "cJSON.h"
 #include "json_file.h"
+#include "lang.h"
 #include "net.h"
 #include "paths.h"
 #include "wifi.h"
@@ -42,8 +43,8 @@ int server_set_url(const char *url) {
 int server_check(char *error, size_t size) {
     char base[400], auth[500], url[500], headers[520];
     error[0] = 0;
-    if (server_address(base, sizeof base, auth, sizeof auth) < 0) snprintf(error, size, "No server address");
-    else if (wifi_offline()) snprintf(error, size, "No wifi");
+    if (server_address(base, sizeof base, auth, sizeof auth) < 0) snprintf(error, size, tr("No server address"));
+    else if (wifi_offline()) snprintf(error, size, tr("No wifi"));
     if (error[0]) return -1;
     snprintf(url, sizeof url, "%s/api/graphql", base);
     snprintf(headers, sizeof headers, "%s%sContent-Type: application/json\r\n", auth, auth[0] ? "\r\n" : "");
@@ -52,9 +53,9 @@ int server_check(char *error, size_t size) {
     cJSON *root = result == 0 && response.status == 200 ? cJSON_Parse(response.body) : NULL;
     int ok = cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(root, "data"));
     if (result < 0) snprintf(error, size, "%s", net_error());
-    else if (response.status == 401) snprintf(error, size, "Wrong server password");
-    else if (response.status != 200) snprintf(error, size, "Server error %d", response.status);
-    else if (!ok) snprintf(error, size, "Not a server for this app");
+    else if (response.status == 401) snprintf(error, size, tr("Wrong server password"));
+    else if (response.status != 200) snprintf(error, size, tr("Server error %d"), response.status);
+    else if (!ok) snprintf(error, size, tr("Not a server for this app"));
     cJSON_Delete(root);
     net_free(&response);
     return ok ? 0 : -1;

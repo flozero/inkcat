@@ -20,6 +20,7 @@
 #include "downloads.h"
 #include "fetch.h"
 #include "json_file.h"
+#include "lang.h"
 #include "mbedtls/base64.h"
 #include "image.h"
 #include "library.h"
@@ -56,7 +57,7 @@ static void server(char *out, size_t size, char *auth) {
 
 void suwayomi_shown(char *out, size_t size) {
     if (settings.suwayomi_url[0]) server(out, size, NULL);
-    else snprintf(out, size, "not set");
+    else snprintf(out, size, tr("not set"));
 }
 
 static const char *string(const cJSON *object, const char *name) {
@@ -76,7 +77,7 @@ static int graphql(const char *query, cJSON *variables, const char *field, cJSON
     *out = NULL;
     if (!settings.suwayomi_url[0]) {
         cJSON_Delete(variables);
-        source_fail("No server: set its address in Settings");
+        source_fail(tr("No server: set its address in Settings"));
         return -1;
     }
     char base[400], url[500], auth[AUTH_SIZE];
@@ -88,7 +89,7 @@ static int graphql(const char *query, cJSON *variables, const char *field, cJSON
     char *body = cJSON_PrintUnformatted(request);
     cJSON_Delete(request);
     if (!body) {
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     cJSON *root;
@@ -99,7 +100,7 @@ static int graphql(const char *query, cJSON *variables, const char *field, cJSON
         snprintf(why, sizeof why, "%s", source_error);
         if (!strncmp(why, "no connection", 13)) source_fail("Server not reachable: check its address in Settings");
         else if (!strcmp(why, "not found on the server")) source_fail("MesMangas: no GraphQL API (update the server)");
-        else source_fail("MesMangas: %s", why);
+        else source_fail(tr("MesMangas: %s"), why);
         return -1;
     }
     cJSON *data = cJSON_GetObjectItemCaseSensitive(root, "data");
@@ -112,15 +113,15 @@ static int graphql(const char *query, cJSON *variables, const char *field, cJSON
     *out = NULL;
     if (!settings.suwayomi_url[0]) {
         cJSON_Delete(variables);
-        source_fail("No server: set its address in Settings");
+        source_fail(tr("No server: set its address in Settings"));
         return -1;
     }
     // Le message de la première erreur, sans la pile Java qui suit (après le premier retour à la ligne).
     const char *message = string(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(root, "errors"), 0), "message");
     char why[200];
-    snprintf(why, sizeof why, "%s", message ? message : "unexpected response");
+    snprintf(why, sizeof why, "%s", message ? message : tr("unexpected response"));
     why[strcspn(why, "\r\n")] = 0;
-    source_fail("MesMangas: %s", why);
+    source_fail(tr("MesMangas: %s"), why);
     cJSON_Delete(root);
     return -1;
 }
@@ -140,7 +141,7 @@ static const char *language_name(const char *code) {
         {"pl", "Polish"}, {"uk", "Ukrainian"},
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
-        if (!strcmp(names[i][0], code)) return names[i][1];
+        if (!strcmp(names[i][0], code)) return tr(names[i][1]);
     }
     return code;
 }
@@ -399,7 +400,7 @@ static struct {
 
 static int load_more(const char *query, int list) {
     if (!(query && *query) && list == 1 && !using.latest) {
-        source_fail("%s has no Latest list", using.name);
+        source_fail(tr("%s has no Latest list"), using.name);
         return -1;
     }
     int page = found.pages + 1;
@@ -423,7 +424,7 @@ static int load_more(const char *query, int list) {
 
 static int sw_search(int list, const char *query, int page, struct series *out, int max, int *more) {
     if (!using.id[0]) {
-        source_fail("choose a source of the server first");
+        source_fail(tr("choose a source of the server first"));
         return -1;
     }
     char key[400];
@@ -529,7 +530,7 @@ static int sw_chapters(const struct series *s, struct chapters *out) {
         free(sorted);
         cJSON_Delete(root);
         chapters_free(out);
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     int k = 0;
@@ -548,7 +549,7 @@ static int sw_chapters(const struct series *s, struct chapters *out) {
     free(sorted);
     cJSON_Delete(root);
     if (out->count == 0) {
-        source_fail("no chapter on the server");
+        source_fail(tr("no chapter on the server"));
         return -1;
     }
     return 0;
@@ -575,13 +576,13 @@ static int sw_pages(const struct series *s, const struct chapter *c, struct page
     int count = cJSON_GetArraySize(list);
     if (count <= 0) {
         cJSON_Delete(fetched);
-        source_fail("this chapter has no page");
+        source_fail(tr("this chapter has no page"));
         return -1;
     }
     out->items = calloc(count, sizeof *out->items);
     if (!out->items) {
         cJSON_Delete(fetched);
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     char base[400];
@@ -613,7 +614,7 @@ static int sw_cover(const struct series *s, char *path, size_t size) {
     // Le serveur éteint : on n'essaie plus pendant 30 s (la bibliothèque a une douzaine de couvertures).
     static long down_until;
     if (!s->cover[0]) {
-        source_fail("no cover");
+        source_fail(tr("no cover"));
         return -1;
     }
     char base[400], url[1200], key[1300], auth[AUTH_SIZE];
@@ -629,7 +630,7 @@ static int sw_cover(const struct series *s, char *path, size_t size) {
         }
     }
     if (readable(path)) return 0;
-    source_fail("cover in an unsupported format"); // gardée : on ne la redemande pas
+    source_fail(tr("cover in an unsupported format")); // gardée : on ne la redemande pas
     return -1;
 }
 

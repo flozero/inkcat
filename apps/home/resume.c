@@ -7,7 +7,9 @@
 #include <unistd.h>
 
 #include "draw.h"
+#include "events.h"
 #include "json_file.h"
+#include "lang.h"
 #include "paths.h"
 #include "recent.h"
 #include "settings.h"
@@ -16,6 +18,7 @@
 
 #define CARD_HEIGHT 280
 #define NEWS_ROWS 3
+#define EVENT_DAYS 7 // le prochain événement, d'ici une semaine
 #define CHECK_EVERY (24 * 3600) // les nouveaux chapitres, en secondes : une fois par jour
 #define CHECK_RETRY 3600        // après un échec
 
@@ -28,6 +31,8 @@ struct news {
 static int top;
 static struct recent recent;
 static const char *recent_app; // celle de la dernière lecture : mangas ou livres, NULL si aucune
+static struct event event;    // le prochain événement (title vide : aucun)
+static char event_text[96];   // quand
 static struct news news[NEWS_ROWS];
 static int news_count;
 
@@ -102,7 +107,15 @@ static void load_news(void) {
     cJSON_Delete(found);
 }
 
+static void load_event(void) {
+    const struct event *next = available("calendar") ? events_next(EVENT_DAYS) : NULL;
+    event = next ? *next : (struct event){0};
+    event_text[0] = 0;
+    if (next) event_when(next, event_text, sizeof event_text);
+}
+
 void resume_load(void) {
+    load_event();
     load_recent();
     load_news();
 }
@@ -115,22 +128,27 @@ struct ui_rect resume_rect(void) {
     return (struct ui_rect){0, top, screen.width, update_row_rect().y - UI_HAIRLINE - top}; // la ligne du bas : une mise à jour
 }
 
+static struct ui_rect event_rect(void) {
+    return (struct ui_rect){UI_MARGIN, top, screen.width - 2 * UI_MARGIN, event.title[0] ? UI_ROW_HEIGHT : 0};
+}
+
 static struct ui_rect card_rect(void) {
-    return (struct ui_rect){UI_MARGIN, top, screen.width - 2 * UI_MARGIN, CARD_HEIGHT};
+    return (struct ui_rect){UI_MARGIN, top + event_rect().h + (event.title[0] ? UI_GAP : 0), screen.width - 2 * UI_MARGIN, CARD_HEIGHT};
 }
 
 static struct ui_rect news_rect(int i) {
-    int y = top + (recent_app ? CARD_HEIGHT : 0) + i * UI_ROW_HEIGHT;
+    int y = card_rect().y + (recent_app ? CARD_HEIGHT : 0) + i * UI_ROW_HEIGHT;
     return (struct ui_rect){UI_MARGIN, y, screen.width - 2 * UI_MARGIN, UI_ROW_HEIGHT};
 }
 
 void resume_draw(int y) {
     top = y;
     ui_fill(resume_rect(), WHITE);
+    if (event.title[0]) ui_row(event_rect(), event.title, event_text);
     if (recent_app) draw_cover(ui_continue(card_rect(), recent.title, recent.detail), recent.cover, recent.title);
     for (int i = 0; i < news_count; i++) {
         char text[40];
-        snprintf(text, sizeof text, "%d new chapter%s", news[i].count, news[i].count > 1 ? "s" : "");
+        snprintf(text, sizeof text, tr_count(news[i].count, "%d new chapter", "%d new chapters"), news[i].count);
         ui_row(news_rect(i), news[i].title, text);
     }
 }
@@ -156,7 +174,20 @@ static void start_check(void) {
     next_check = time(NULL) + CHECK_RETRY;
 }
 
+// Le prochain événement a changé : passé, ou « Tomorrow » devenu « Today ».
+static int event_changed(void) {
+    char title[sizeof event.title], text[sizeof event_text];
+    strcpy(title, event.title);
+    strcpy(text, event_text);
+    load_event();
+    return strcmp(title, event.title) || strcmp(text, event_text);
+}
+
 int resume_tick(void) {
+    if (event_changed()) {
+        resume_draw(top);
+        return 1;
+    }
     int status;
     if (!check) start_check();
     if (!check || waitpid(check, &status, WNOHANG) != check) return 0;
@@ -182,6 +213,14 @@ int resume_tick(void) {
 char *const *resume_tap(int x, int y) {
     static char *command[5];
     memset(command, 0, sizeof command);
+    if (event.title[0] && ui_inside(event_rect(), x, y)) {
+        static char day[16];
+        snprintf(day, sizeof day, "%04d-%02d-%02d", event.year % 10000, event.month % 100, event.day % 100);
+        command[0] = "calendar";
+        command[1] = "--day";
+        command[2] = day;
+        return command;
+    }
     if (recent_app && ui_inside(card_rect(), x, y)) {
         command[0] = (char *)recent_app;
         command[1] = "--continue";

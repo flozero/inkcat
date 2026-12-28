@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "display.h"
+#include "lang.h"
 #include "weather.h"
 #include "weather_icons.h"
 
@@ -38,11 +39,11 @@ static void chevron(int x, int y) {
 // Pas encore de données : pourquoi, en deux lignes à droite d'une icône de nuage.
 static void draw_empty(struct ui_rect r) {
     weather_icon(r.x + ICON_SIZE / 2, r.y + r.h / 2, ICON_SIZE, 3, 1);
-    const char *hint = !have_place && !weather_refreshing() ? "Tap to choose a city"
-                       : weather_refreshing()               ? "Loading…"
-                                                            : "Waiting for Wi-Fi";
+    const char *hint = !have_place && !weather_refreshing() ? tr("Tap to choose a city")
+                       : weather_refreshing()               ? tr("Loading…")
+                                                            : tr("Waiting for Wi-Fi");
     int x = r.x + ICON_SIZE + 2 * UI_GAP, y = r.y + (r.h - UI_TEXT - LINE_GAP - UI_TEXT_SMALL) / 2;
-    ui_text(x, y, "No weather yet", UI_TEXT, 1, BLACK);
+    ui_text(x, y, tr("No weather yet"), UI_TEXT, 1, BLACK);
     ui_text(x, y + UI_TEXT + LINE_GAP, hint, UI_TEXT_SMALL, 0, BLACK);
 }
 
@@ -139,9 +140,9 @@ static void draw_location(const struct panel *p) {
     struct ui_rect r = p->location;
     ui_fill(r, WHITE);
     int y = r.y + (r.h - UI_TEXT) / 2;
-    ui_text(r.x, y, "Location", UI_TEXT, 0, BLACK);
-    const char *name = have_place ? place.name : "Choose";
-    int label = ui_text_width("Location", UI_TEXT, 0) + UI_GAP;
+    ui_text(r.x, y, tr("Location"), UI_TEXT, 0, BLACK);
+    const char *name = have_place ? place.name : tr("Choose");
+    int label = ui_text_width(tr("Location"), UI_TEXT, 0) + UI_GAP;
     int width = ui_text_width(name, UI_TEXT, 1), room = r.w - label - 40;
     if (width > room) width = room;
     int x = r.x + r.w - 40 - width;
@@ -154,7 +155,7 @@ static void draw_location(const struct panel *p) {
 static void draw_units(const struct panel *p) {
     struct ui_rect row = {p->location.x, p->units[0].y, p->location.w, UI_TOUCH};
     ui_fill(row, WHITE);
-    ui_text(row.x, row.y + (row.h - UI_TEXT) / 2, "Units", UI_TEXT, 0, BLACK);
+    ui_text(row.x, row.y + (row.h - UI_TEXT) / 2, tr("Units"), UI_TEXT, 0, BLACK);
     ui_option(p->units[0], "°C", !weather_fahrenheit());
     ui_option(p->units[1], "°F", weather_fahrenheit());
 }
@@ -163,10 +164,10 @@ int widget_panel(void (*redraw)(void)) {
     struct panel p = layout();
     uint32_t *under = ui_save(p.area);
     ui_modal(p.box);
-    ui_modal_header(p.box, "Weather", NULL, 0);
+    ui_modal_header(p.box, tr("Weather"), NULL, 0);
     draw_location(&p);
     draw_units(&p);
-    ui_button(p.open, "Open Weather", UI_PLAIN);
+    ui_button(p.open, tr("Open Weather"), UI_PLAIN);
     ui_show(p.area);
 
     int changed = 0, result = 0;

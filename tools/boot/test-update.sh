@@ -12,6 +12,15 @@ export WORK KOBO_OS_ROOT="$WORK/root" CUT CUT_MODE
 U=$KOBO_OS_ROOT/update
 CUT=0 CUT_MODE=before failed=0
 
+# boot.sh redémarre la liseuse : ici c'est le PC. La fonction reboot (plus bas) l'arrête ; si un script lancé à part ne
+# la voit pas, ces faux programmes passent avant les vrais.
+mkdir "$WORK/safe"
+for name in reboot poweroff halt shutdown; do
+    printf '#!/bin/sh\necho "%s" >> "$WORK/real-reboot"\n' $name > "$WORK/safe/$name"
+    chmod +x "$WORK/safe/$name"
+done
+PATH=$WORK/safe:$PATH
+
 # Une version entière dans le dossier $1, de nom $2 ; son start.sh : good (l'accueil tient), crash (3 plantages),
 # frozen (il ne tient jamais, mais ne s'arrête pas : on éteint la liseuse à la main), broken (illisible).
 version() {
@@ -130,7 +139,7 @@ cut_everywhere() { # l'essai, la version attendue à la fin, celle dans previous
     done
 }
 
-for script in "$BOOT" "$(dirname "$BOOT")"/start.sh "$(dirname "$BOOT")"/wifi.sh "$(dirname "$BOOT")"/bt.sh; do
+for script in "$BOOT" "$(dirname "$BOOT")"/start.sh "$(dirname "$BOOT")"/wifi.sh "$(dirname "$BOOT")"/bt.sh "$(dirname "$BOOT")"/ssh.sh; do
     $SHELL_COMMAND -n "$script" || failed=1
 done
 
@@ -186,5 +195,6 @@ cut_everywhere frozen v2 v1
 cut_everywhere "go back" v1 v2
 cut_everywhere "kept, not renamed" v2 v3
 
+[ ! -e "$WORK/real-reboot" ] || { echo "RATÉ : le vrai reboot a été appelé"; failed=1; }
 [ $failed = 0 ] && echo "tout va bien ($SHELL_COMMAND)"
 exit $failed

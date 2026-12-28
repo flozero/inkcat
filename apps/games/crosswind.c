@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "games.h"
+#include "lang.h"
 #include "timing.h"
 
 #define TOP 150             // la bande du haut : scores, vent, consigne
@@ -181,8 +182,8 @@ static void draw_info(int who) {
     struct ui_rect r = info_rect(who);
     struct cannon *c = &cannons[who];
     char name[32], numbers[48];
-    snprintf(name, sizeof name, who == LEFT ? "Left  %d" : "%d  Right", wins[who]);
-    snprintf(numbers, sizeof numbers, "%d°   power %d", (int)lroundf(c->angle), (int)lroundf(c->power));
+    snprintf(name, sizeof name, who == LEFT ? tr("Left  %d") : tr("%d  Right"), wins[who]);
+    snprintf(numbers, sizeof numbers, tr("%d°   power %d"), (int)lroundf(c->angle), (int)lroundf(c->power));
     ui_fill(r, WHITE);
     int right = who == RIGHT;
     int nw = ui_text_width(name, UI_TEXT_TITLE, 1), mw = ui_text_width(numbers, UI_TEXT, 0);
@@ -196,7 +197,7 @@ static void draw_info(int who) {
 static void draw_wind(void) {
     int cx = LAND_W / 2, y = 30;
     char text[32];
-    snprintf(text, sizeof text, wind ? "Wind %d" : "No wind", abs(wind));
+    snprintf(text, sizeof text, wind ? tr("Wind %d") : tr("No wind"), abs(wind));
     text_mid(cx, y, text, UI_TEXT_TITLE, 1, BLACK);
     if (wind) { // une flèche, d'autant plus longue que le vent est fort
         int len = 30 + abs(wind) * 16, dir = wind > 0 ? 1 : -1, ay = y + 76;
@@ -208,10 +209,10 @@ static void draw_wind(void) {
 }
 
 static void draw_hint(void) {
-    const char *who = turn == LEFT ? "Left" : "Right";
+    const char *who = turn == LEFT ? tr("Left") : tr("Right");
     char text[80];
-    if (phase == 0) snprintf(text, sizeof text, "%s: hold to aim, let go to lock", who);
-    else snprintf(text, sizeof text, "%s: hold for power, let go to fire", who);
+    if (phase == 0) snprintf(text, sizeof text, tr("%s: hold to aim, let go to lock"), who);
+    else snprintf(text, sizeof text, tr("%s: hold for power, let go to fire"), who);
     // Sur un fond blanc : les points d'un tir qui passe dessous ne la coupent pas.
     int w = ui_text_width(text, UI_TEXT, 0) + 2 * UI_GAP;
     ui_fill((struct ui_rect){(LAND_W - w) / 2, TOP + 10, w, UI_TEXT + 24}, WHITE);
@@ -373,7 +374,7 @@ static int play_round(struct pads *p, int starter, int *winner) {
             *winner = 1 - touched;
             wins[*winner]++;
             land_begin();
-            text_mid(LAND_W / 2, TOP + 120, "Hit!", 140, 1, BLACK);
+            text_mid(LAND_W / 2, TOP + 120, tr("Hit!"), 140, 1, BLACK);
             land_end();
             land_push((struct ui_rect){LAND_W / 2 - 300, TOP + 110, 600, 180}, WAVEFORM_DU);
             land_wait();
@@ -386,8 +387,8 @@ static int play_round(struct pads *p, int starter, int *winner) {
 }
 
 int crosswind_play(void) {
-    if (ready_screen("Crosswind", "Your turn: hold to sweep the angle, let go to lock it.",
-                     "Then hold to build power, let go to fire. Mind the wind!"))
+    if (ready_screen(tr("Crosswind"), tr("Your turn: hold to sweep the angle, let go to lock it."),
+                     tr("Then hold to build power, let go to fire. Mind the wind!")))
         return 0;
     struct pads p;
     pads_reset(&p);
@@ -398,14 +399,14 @@ int crosswind_play(void) {
         if (play_round(&p, starter, &winner)) return 0;
         starter = 1 - starter;
         char title[64], line[64];
-        snprintf(line, sizeof line, "Left %d - %d Right", wins[LEFT], wins[RIGHT]);
+        snprintf(line, sizeof line, tr("Left %d - %d Right"), wins[LEFT], wins[RIGHT]);
         if (wins[winner] == WIN_ROUNDS) {
-            snprintf(title, sizeof title, "%s wins the duel", winner == LEFT ? "Left" : "Right");
-            if (ready_screen(title, line, "Rematch? Both press your button.")) return 0;
+            snprintf(title, sizeof title, tr("%s wins the duel"), winner == LEFT ? tr("Left") : tr("Right"));
+            if (ready_screen(title, line, tr("Rematch? Both press your button."))) return 0;
             wins[LEFT] = wins[RIGHT] = 0;
         } else {
-            snprintf(title, sizeof title, "%s takes the round", winner == LEFT ? "Left" : "Right");
-            if (ready_screen(title, line, "Next round: both press your button.")) return 0;
+            snprintf(title, sizeof title, tr("%s takes the round"), winner == LEFT ? tr("Left") : tr("Right"));
+            if (ready_screen(title, line, tr("Next round: both press your button."))) return 0;
         }
     }
 }

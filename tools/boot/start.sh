@@ -179,17 +179,44 @@ usb_screen() {
     fi
 }
 
-# Attend que le PC n'écrive plus : 3 s sans que les compteurs d'écriture du noyau bougent (onboard est la seule
-# mémoire où l'on écrit ici).
-usb_quiet() {
-    quiet=0
-    before=
-    while usb_pc && [ $quiet -lt 3 ]; do
-        now=$(grep -E '^nr_(dirtied|written) ' /proc/vmstat)
-        if [ "$now" = "$before" ]; then quiet=$((quiet + 1)); else quiet=0; fi
-        before=$now
+# Démonte /mnt/onboard pour de vrai : ce qui la tient encore (un fichier ouvert, un dossier courant) est arrêté, sauf
+# nous et boot.sh. Rend 1 si elle est toujours tenue : détachée seulement (umount -l), l'ancienne resterait dans le
+# noyau pendant que le PC écrit, et la remonter la rendrait telle quelle, périmée. Il faudra alors redémarrer.
+onboard_release() {
+    i=0
+    while ! umount /mnt/onboard; do
+        for p in /proc/[0-9]*; do
+            pid=${p#/proc/}
+            [ $pid = $$ ] || [ $pid = $PPID ] && continue
+            ls -l $p/cwd $p/exe $p/fd 2>/dev/null | grep -q '> /mnt/onboard' || continue
+            log "usb : $pid tient la mémoire, arrêté : $(tr '\0' ' ' < $p/cmdline)"
+            kill $pid
+        done
+        [ $i -ge 5 ] && umount -l /mnt/onboard && return 1
+        i=$((i + 1))
         sleep 1
     done
+}
+
+# Depuis combien de secondes le PC n'écrit plus (quiet) : les compteurs d'écriture du noyau ne bougent plus (onboard est
+# la seule mémoire où l'on écrit ici). Appelé chaque seconde.
+usb_count() {
+    now=$(grep -E '^nr_(dirtied|written) ' /proc/vmstat)
+    if [ "$now" = "$before" ]; then quiet=$((quiet + 1)); else quiet=0; fi
+    before=$now
+}
+
+# « Disconnect » sans avoir éjecté : un PC garde jusqu'à 45 s ce qu'il a à écrire (Linux : 30 s, plus 15 s entre deux
+# passages). Reprendre la mémoire avant, c'est perdre des fichiers (vu le 27 décembre : boot.sh vide). 2 min au plus.
+usb_quiet() {
+    i=0
+    while usb_pc && [ $quiet -lt 45 ] && [ $i -lt 120 ]; do sleep 1; usb_count; i=$((i + 1)); done
+}
+
+# La version copiée par le PC est entière ? Sa liste (sums) vient avec elle. Sans « md5sum -c » ici, on ne sait pas : oui.
+next_complete() {
+    md5sum /dev/null > /tmp/kobo-os-sums && md5sum -c /tmp/kobo-os-sums > /dev/null 2>&1 || return 0
+    [ -s update/next/sums ] && (cd update/next && md5sum -c sums > /dev/null 2>&1)
 }
 
 usb_data() {
@@ -201,7 +228,8 @@ usb_data() {
     cd /
     exec >> /tmp/kobo-os-usb.log 2>&1
     sync
-    umount -l /mnt/onboard
+    released=yes
+    onboard_release || { released=no; log "usb : la mémoire est encore tenue, on redémarrera"; }
     mkdir -p $GADGET/strings/0x409 $GADGET/configs/c.1/strings/0x409 $GADGET/functions/mass_storage.0/lun.0
     echo 0x2237 > $GADGET/idVendor
     echo 0x4237 > $GADGET/idProduct
@@ -215,10 +243,13 @@ usb_data() {
     log "usb : données"
     # Le PC la prend (le port passe à « configured », 30 s au plus), puis la rend : éjectée (lun.0/file se vide,
     # Windows, macOS), le port éteint (« addressed » : udisksctl power-off sous Linux), le câble parti, ou « Disconnect ».
+    quiet=0
+    before=
     i=0
     while usb_pc && [ ! -e $USB_LEAVE ] && [ "$(usb_port)" != configured ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
     while usb_pc && [ ! -e $USB_LEAVE ] && [ "$(usb_port)" = configured ] && [ -n "$(cat $GADGET/functions/mass_storage.0/lun.0/file 2>/dev/null)" ]; do
         sleep 1
+        usb_count
     done
     [ -e $USB_LEAVE ] && log "usb : « Disconnect »" && usb_quiet
     log "usb : rendue (port $(usb_port))"
@@ -226,6 +257,7 @@ usb_data() {
     [ -n "$USB_SCREEN" ] && kill $USB_SCREEN 2>/dev/null
     rm -rf /tmp/usbscreen $USB_LEAVE
     sync
+    [ $released = yes ] || { sync; reboot; sleep 60; }
     log "usb : fini, vérification de la partition"
     if ! { dosfsck -a -w $ONBOARD || dosfsck -a -w $ONBOARD || dosfsck -a -w $ONBOARD; }; then
         log "usb : partition abîmée, redémarrage"
@@ -278,6 +310,8 @@ clock_sync() {
 # dans le tube /tmp/nickel-hardware-status, que Nickel lisait. Sans lecteur, chacun reste bloqué :
 # des centaines de shells en 2 h. On le vide ; les derniers événements vont dans /tmp/kobo-os-hardware.
 hardware_drain() {
+    cd / # elle continue pendant le mode données : rien d'ouvert sur /mnt/onboard
+    exec > /dev/null 2>&1
     while true; do
         cat /tmp/nickel-hardware-status 2>/dev/null | while read -r line; do
             echo "$(date '+%H:%M:%S') $line" >> /tmp/kobo-os-hardware
@@ -300,9 +334,15 @@ fi
 # Le SSH de Kobo ouvre toujours un terminal et oublie la commande demandée (ssh kobo ls) : tools/kobo en a besoin.
 # Toujours après le choix du mot de passe, que ce script de Kobo demande la première fois.
 SSH_LOGIN=${SSH_LOGIN:-/etc/ssh/initial_ssh_setup.sh}
-if [ -e /mnt/onboard/.kobo/ssh-enabled ] && [ -f $SSH_LOGIN ] && ! grep -q SSH_ORIGINAL_COMMAND $SSH_LOGIN; then
+if [ -f $SSH_LOGIN ] && ! grep -q SSH_ORIGINAL_COMMAND $SSH_LOGIN; then
     sed -i 's,^exec /bin/sh$,[ -n "$SSH_ORIGINAL_COMMAND" ] \&\& exec /bin/sh -c "$SSH_ORIGINAL_COMMAND"\n&,' $SSH_LOGIN
     log "ssh : les commandes sont permises"
+fi
+# Le mot de passe choisi dans l'installateur : mis une fois, puis effacé.
+if [ -e /mnt/onboard/.kobo/ssh-password ]; then
+    sh ssh.sh password < /mnt/onboard/.kobo/ssh-password && log "ssh : le mot de passe est choisi"
+    rm -f /mnt/onboard/.kobo/ssh-password
+    sync
 fi
 trial=0
 if [ -e boot-trial ]; then trial=1; rm -f boot-trial; sync; fi
@@ -349,6 +389,18 @@ while :; do
     if [ -e $USB_REQUEST ]; then # « Data » : l'accueil s'est fermé pour ça
         usb_data
         fails=0
+        # Débranchée pendant que le PC écrivait : boot.sh n'est plus entier ? rcS en a gardé une copie au démarrage.
+        if [ -e boot.sh ] && ! tail -n 1 boot.sh | grep -q '^# fin de boot.sh' && [ -s /tmp/kobo-os-boot.sh ]; then
+            cp /tmp/kobo-os-boot.sh boot.sh
+            log "usb : boot.sh n'était pas entier, remis"
+        fi
+        if [ -e update/install-next ] && ! next_complete; then
+            rm -rf update/install-next update/next installing /mnt/onboard/.kobo/KoboRoot.tgz
+            sync
+            log "usb : la nouvelle version n'est pas entière, abandonnée"
+            screen "The copy was cut" "Nothing has changed on the eReader." "Install again, and eject it on the computer before you unplug it."
+            sleep 15
+        fi
         # L'app d'installation est passée par là : Inkcat enlevé, ou l'interface de Kobo demandée ; une version à
         # installer, elle, continue plus bas.
         if [ ! -e boot.sh ] || [ -e use-nickel ]; then sync; reboot; sleep 60; fi

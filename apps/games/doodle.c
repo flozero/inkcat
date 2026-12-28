@@ -18,6 +18,7 @@
 
 #include "doodle.h"
 #include "games.h"
+#include "lang.h"
 #include "pen_ink.h"
 #include "paths.h"
 #include "sleep.h"
@@ -28,7 +29,7 @@
 #define BOTTOM 168 // la bande du bas : les boutons
 
 enum { ENGLISH, FRENCH };
-static int language = ENGLISH, seconds = 60;
+static int language = ENGLISH, seconds = 60; // la langue des mots : au départ, celle de l'interface
 static const int durations[3] = {60, 90, 120};
 
 // La partie.
@@ -76,7 +77,10 @@ static void load_settings(void) {
     char path[600], lang[8] = "";
     int secs = 0;
     FILE *f = fopen(settings_path(path, sizeof path), "r");
-    if (!f) return;
+    if (!f) {
+        language = lang_french() ? FRENCH : ENGLISH;
+        return;
+    }
     if (fscanf(f, "%7s %d", lang, &secs) == 2) {
         language = !strcmp(lang, "fr") ? FRENCH : ENGLISH;
         for (int i = 0; i < 3; i++)
@@ -145,7 +149,7 @@ static void draw_status(const char *text) {
     ui_fill(r, WHITE);
     char line[96];
     if (!text) {
-        snprintf(line, sizeof line, "Player %d draws  ·  %d found", drawer + 1, found[drawer]);
+        snprintf(line, sizeof line, tr("Player %d draws  ·  %d found"), drawer + 1, found[drawer]);
         text = line;
     }
     ui_text_fit(r.x, r.y + (r.h - UI_TEXT_TITLE) / 2, r.w, text, UI_TEXT_TITLE, 1, BLACK);
@@ -244,7 +248,7 @@ static void draw_frame(void) {
     draw_status(NULL);
     ui_fill((struct ui_rect){0, TOP - UI_STROKE, screen.width, UI_STROKE}, BLACK);
     ui_fill((struct ui_rect){0, screen.height - BOTTOM, screen.width, UI_STROKE}, BLACK);
-    for (int i = 0; i < BUTTONS; i++) ui_button(button_rect(i), button_labels[i], i == GOT ? UI_FILLED : UI_PLAIN);
+    for (int i = 0; i < BUTTONS; i++) ui_button(button_rect(i), tr(button_labels[i]), i == GOT ? UI_FILLED : UI_PLAIN);
 }
 
 static void clear_canvas(void) {
@@ -265,9 +269,9 @@ static void draw_word_panel(const char *heading) {
     int size = 140;
     while (size > 56 && ui_text_width(word, size, 1) > screen.width - 2 * UI_MARGIN) size -= 8;
     ui_text_center((struct ui_rect){0, c.y + 420, screen.width, size}, word, size, 1, BLACK);
-    ui_text_center((struct ui_rect){0, c.y + 700, screen.width, UI_TEXT}, "Only the drawer looks. Guess out loud!",
+    ui_text_center((struct ui_rect){0, c.y + 700, screen.width, UI_TEXT}, tr("Only the drawer looks. Guess out loud!"),
                    UI_TEXT, 0, BLACK);
-    ui_button(draw_button(), "Draw", UI_FILLED);
+    ui_button(draw_button(), tr("Draw"), UI_FILLED);
 }
 
 // Le temps arrêté ; le mot montré jusqu'à « Draw » (whole : tout l'écran, après « Pass the reader » ;
@@ -291,7 +295,7 @@ static int reveal(const char *heading, int whole) {
         if (ui_inside(PORT_CLOSE, e.x, e.y)) return 1;
         if (ui_inside(draw_button(), e.x, e.y)) break;
     }
-    port_press(draw_button(), "Draw");
+    port_press(draw_button(), tr("Draw"));
     clear_canvas();
     port_show(canvas());
     deadline = now_ms() + remaining;
@@ -306,7 +310,7 @@ static int play_turn(void) {
     running = 0;
     next_word();
     draw_frame();
-    if (reveal("Your word", 1)) return 1;
+    if (reveal(tr("Your word"), 1)) return 1;
     long peek_until = 0;
     for (;;) {
         long left = time_left();
@@ -327,13 +331,13 @@ static int play_turn(void) {
         for (int i = 0; i < BUTTONS; i++)
             if (ui_inside(button_rect(i), e.x, e.y)) hit = i;
         if (hit < 0) continue;
-        port_press(button_rect(hit), button_labels[hit]);
+        port_press(button_rect(hit), tr(button_labels[hit]));
         if (hit == ERASE) {
             clear_canvas();
             port_show(canvas());
         } else if (hit == PEEK) {
             char line[96];
-            snprintf(line, sizeof line, "Word: %s", word);
+            snprintf(line, sizeof line, tr("Word: %s"), word);
             draw_status(line);
             port_show(status_rect());
             peek_until = now_ms() + 1500;
@@ -342,9 +346,9 @@ static int play_turn(void) {
             else skipped[drawer]++;
             peek_until = 0;
             next_word();
-            if (reveal(hit == GOT ? "Well done! Next word" : "Skipped. Next word", 0)) return 1;
+            if (reveal(hit == GOT ? tr("Well done! Next word") : tr("Skipped. Next word"), 0)) return 1;
         }
-        ui_button(button_rect(hit), button_labels[hit], hit == GOT ? UI_FILLED : UI_PLAIN);
+        ui_button(button_rect(hit), tr(button_labels[hit]), hit == GOT ? UI_FILLED : UI_PLAIN);
         port_show(button_rect(hit));
     }
     // Le temps est fini : le dernier mot, un instant.
@@ -354,9 +358,9 @@ static int play_turn(void) {
     struct ui_rect c = canvas();
     struct ui_rect box = {UI_MARGIN, c.y + c.h / 2 - 160, screen.width - 2 * UI_MARGIN, 320};
     ui_fill_round(box, UI_RADIUS, BLACK);
-    ui_text_center((struct ui_rect){box.x, box.y + 50, box.w, 96}, "Time's up!", 96, 1, WHITE);
+    ui_text_center((struct ui_rect){box.x, box.y + 50, box.w, 96}, tr("Time's up!"), 96, 1, WHITE);
     char line[96];
-    snprintf(line, sizeof line, "The word was: %s", word);
+    snprintf(line, sizeof line, tr("The word was: %s"), word);
     ui_text_center((struct ui_rect){box.x, box.y + 200, box.w, UI_TEXT_TITLE}, line, UI_TEXT_TITLE, 0, WHITE);
     port_show(box);
     ui_show_wait();
@@ -401,21 +405,21 @@ static void draw_options(void) {
 static int setup_screen(void) {
     ui_clear();
     close_icon(PORT_CLOSE);
-    ui_text(UI_MARGIN, 180, "Doodle Duo", 112, 1, BLACK);
+    ui_text(UI_MARGIN, 180, tr("Doodle Duo"), 112, 1, BLACK);
     ui_text_wrap((struct ui_rect){UI_MARGIN, 340, screen.width - 2 * UI_MARGIN, 200},
-                 "One player draws a secret word with the pen, the other guesses out loud. Then swap.",
+                 tr("One player draws a secret word with the pen, the other guesses out loud. Then swap."),
                  UI_TEXT, 0, 3, BLACK);
-    ui_text(UI_MARGIN, 630, "Time per turn", UI_TEXT_TITLE, 1, BLACK);
-    ui_text(UI_MARGIN, 890, "Words", UI_TEXT_TITLE, 1, BLACK);
+    ui_text(UI_MARGIN, 630, tr("Time per turn"), UI_TEXT_TITLE, 1, BLACK);
+    ui_text(UI_MARGIN, 890, tr("Words"), UI_TEXT_TITLE, 1, BLACK);
     draw_options();
-    ui_button(start_rect(), "Start", UI_FILLED);
+    ui_button(start_rect(), tr("Start"), UI_FILLED);
     port_show_flash();
     for (;;) {
         struct ui_event e;
         if (ui_wait(&e, -1) != UI_TAP) continue;
         if (ui_inside(PORT_CLOSE, e.x, e.y)) return 1;
         if (ui_inside(start_rect(), e.x, e.y)) {
-            port_press(start_rect(), "Start");
+            port_press(start_rect(), tr("Start"));
             return 0;
         }
         int changed = 0;
@@ -441,21 +445,22 @@ int doodle_play(void) {
         for (int turn = 0; turn < 2 && !quit; turn++) {
             drawer = first ^ turn;
             char title[64], line[160];
-            snprintf(title, sizeof title, "Player %d draws", drawer + 1);
+            snprintf(title, sizeof title, tr("Player %d draws"), drawer + 1);
             if (turn == 0)
-                snprintf(line, sizeof line, "Give the reader to Player %d. Player %d guesses out loud.", drawer + 1,
+                snprintf(line, sizeof line, tr("Give the reader to Player %d. Player %d guesses out loud."), drawer + 1,
                          2 - drawer);
             else
-                snprintf(line, sizeof line, "Player %d got %d word%s across. Now Player %d draws: pass the reader.",
-                         1 + (drawer ^ 1), found[drawer ^ 1], found[drawer ^ 1] == 1 ? "" : "s", drawer + 1);
+                snprintf(line, sizeof line, tr_count(found[drawer ^ 1], "Player %d got %d word across. Now Player %d draws: pass the reader.",
+                                                     "Player %d got %d words across. Now Player %d draws: pass the reader."),
+                         1 + (drawer ^ 1), found[drawer ^ 1], drawer + 1);
             quit = pass_screen(title, line) || play_turn();
         }
         if (quit) break;
         char title[64], line1[64], line2[64];
-        if (found[0] == found[1]) snprintf(title, sizeof title, "It's a draw!");
-        else snprintf(title, sizeof title, "Player %d wins!", found[0] > found[1] ? 1 : 2);
-        snprintf(line1, sizeof line1, "Player 1 drew %d word%s", found[0], found[0] == 1 ? "" : "s");
-        snprintf(line2, sizeof line2, "Player 2 drew %d word%s", found[1], found[1] == 1 ? "" : "s");
+        if (found[0] == found[1]) snprintf(title, sizeof title, tr("It's a draw!"));
+        else snprintf(title, sizeof title, tr("Player %d wins!"), found[0] > found[1] ? 1 : 2);
+        snprintf(line1, sizeof line1, tr_count(found[0], "Player %d drew %d word", "Player %d drew %d words"), 1, found[0]);
+        snprintf(line2, sizeof line2, tr_count(found[1], "Player %d drew %d word", "Player %d drew %d words"), 2, found[1]);
         quit = end_screen(title, line1, line2, NULL);
         first ^= 1; // les rôles échangés
     }

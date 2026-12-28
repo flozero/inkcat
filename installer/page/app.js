@@ -14,14 +14,14 @@ function versionName(version, releases) {
   return date + (twice ? `, ${hour}:${minute}` : "") + (dev ? " (test)" : "");
 }
 
-const ejected = "Eject the Kobo from this computer, then unplug it.";
+const ejected = "Eject the Kobo in the file manager of this computer. Only then, unplug it.";
+const SSH_STEP = "SSH opens with your password. The IP address of the Kobo is in Settings. From a computer on the same Wi-Fi: ssh root@ADDRESS.";
 const finished = {
   install: ["Now, eject the Kobo", [ejected, "It restarts on its own, a few times. Wait two minutes.", "If it does not restart, hold the power button, turn it off, then on again."],
     "If Inkcat does not start, the Kobo goes back to its own interface. Connect it here again to see why."],
   kobo: ["Now, eject the Kobo", [ejected, "Restart it: it starts on Kobo's interface."], "To come back to Inkcat, connect it here again."],
   inkcat: ["Now, eject the Kobo", [ejected, "Restart it: it starts on Inkcat."], ""],
-  "ssh-on": ["SSH opens at the next start", [ejected, "Restart it. Its IP address is in Settings.", "Right away, from a computer on the same Wi-Fi: ssh root@ADDRESS. It asks for a new password."],
-    "Until you choose the password, anyone on your Wi-Fi can connect. Do this at home, not on a public Wi-Fi."],
+  "ssh-on": ["SSH opens at the next start", [ejected, "Restart it.", SSH_STEP], "Do this at home, not on a public Wi-Fi."],
   "ssh-off": ["SSH closes at the next start", [ejected, "Restart it."], ""],
   remove: ["Inkcat is removed", [ejected, "Restart it: it starts on Kobo's interface."], "Your progress and your notes are kept on the Kobo, in case you come back."],
 };
@@ -34,6 +34,8 @@ function current(s) {
   if (!s.reader) return "connect";
   return s.reader.supported ? "ready" : "unsupported";
 }
+
+const good = (field) => find(field).value.length >= 8; // un mot de passe assez long
 
 function showReady(s) {
   const { reader, releases } = s;
@@ -56,9 +58,18 @@ function showReady(s) {
   find("#notes").textContent = chosen ? chosen.notes : "";
   show("#choose", list.length > 0);
   show("#before", !reader.inkcat);
+  show("#with-ssh", !reader.inkcat);
+  const ssh = find("#ssh"); // au départ, comme sur la Kobo : décocher le ferme
+  if (ssh.dataset.kobo !== String(reader.ssh)) {
+    ssh.dataset.kobo = reader.ssh;
+    ssh.checked = reader.ssh;
+  }
   const button = find("#install");
   button.textContent = !reader.inkcat ? "Install Inkcat" : select.value === reader.inkcat ? "Install again" : "Install this version";
-  button.disabled = !reader.inkcat && !find("#agree").checked;
+  const opens = !reader.inkcat && !reader.ssh && ssh.checked; // le SSH va s'ouvrir : avec un mot de passe
+  show("#ssh-secret", opens);
+  button.disabled = !reader.inkcat && !find("#agree").checked || opens && !good("#ssh-password");
+  find('[data-action="ssh-on"]').disabled = !good("#ssh-new");
   show("#problem", s.problem);
   find("#problem span").textContent = `${s.problem}.`;
   show("#more", reader.inkcat);
@@ -78,7 +89,10 @@ function render() {
   }
   if (part === "error") find("#error p").textContent = `${state.job.error}.`;
   if (part === "done") {
-    const [title, steps, more] = finished[state.job.done];
+    const installed = state.job.done.startsWith("install");
+    const [title, texts, more] = finished[installed ? "install" : state.job.done];
+    const steps = state.job.done === "install-ssh" ? [...texts, SSH_STEP] : texts;
+    show("#restart", installed);
     find("#done h1").textContent = title;
     find("#done ol").replaceChildren(...steps.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
     find("#done .small").textContent = more;
@@ -101,8 +115,8 @@ async function refresh() {
   render();
 }
 
-async function run(action, version) {
-  const body = JSON.stringify({ action, version, path: state.reader ? state.reader.path : "" });
+async function run(action, { version, ssh = false, password = "" } = {}) {
+  const body = JSON.stringify({ action, version, ssh, password, path: state.reader ? state.reader.path : "" });
   const response = await fetch("api/run", { method: "POST", headers: { "X-Token": token }, body });
   if (!response.ok) alertLine(await response.text());
   refresh();
@@ -114,10 +128,11 @@ function alertLine(text) {
   render();
 }
 
-find("#version").onchange = find("#agree").onchange = render;
-find("#install").onclick = () => run("install", find("#version").value);
+find("#version").onchange = find("#agree").onchange = find("#ssh").onchange = render;
+find("#ssh-password").oninput = find("#ssh-new").oninput = render;
+find("#install").onclick = () => run("install", { version: find("#version").value, ssh: find("#ssh").checked, password: find("#ssh-password").value });
 find("#reload").onclick = () => run("reload");
-for (const button of document.querySelectorAll("[data-action]")) button.onclick = () => run(button.dataset.action);
+for (const button of document.querySelectorAll("[data-action]")) button.onclick = () => run(button.dataset.action, { password: find("#ssh-new").value });
 for (const button of document.querySelectorAll(".clear")) button.onclick = () => run("clear");
 // Enlever : un deuxième appui, dans les 5 secondes.
 find("#remove").onclick = ({ target }) => {

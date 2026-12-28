@@ -8,6 +8,7 @@
 
 #include "cJSON.h"
 #include "files.h"
+#include "lang.h"
 #include "paths.h"
 #include "ui.h"
 #include "json_file.h"
@@ -77,11 +78,11 @@ static void load(struct folder *f) {
     items_free(&f->items);
     f->failed = 0;
     if (f->drive) {
-        ui_message("Loading…");
+        ui_message(tr("Loading…"));
         f->failed = dav_list(f->drive, f->where, &f->items) < 0;
         ui_message_hide();
     } else if (list_local(f->where, &f->items) < 0) {
-        snprintf(dav_error, sizeof dav_error, "Can't read this folder");
+        snprintf(dav_error, sizeof dav_error, tr("Can't read this folder"));
         f->failed = 1;
     }
     items_sort(&f->items, sort);
@@ -94,11 +95,11 @@ static void draw(struct folder *f) {
     if (f->failed) {
         struct ui_rect r = {UI_MARGIN, LIST_TOP + 120, screen.width - 2 * UI_MARGIN, 200};
         ui_text_wrap(r, dav_error, UI_TEXT, 1, 3, BLACK);
-        ui_button(retry_rect(), "Retry", UI_PLAIN);
+        ui_button(retry_rect(), tr("Retry"), UI_PLAIN);
         return;
     }
     if (f->items.count == 0) {
-        ui_text_center((struct ui_rect){0, LIST_TOP + 200, screen.width, UI_TEXT_TITLE}, "Empty folder", UI_TEXT_TITLE,
+        ui_text_center((struct ui_rect){0, LIST_TOP + 200, screen.width, UI_TEXT_TITLE}, tr("Empty folder"), UI_TEXT_TITLE,
                        1, BLACK);
         return;
     }
@@ -183,7 +184,7 @@ void folder_screen(const struct drive *d, const char *where, const char *title) 
             int hit = ui_title_bar_hit(e.x, e.y);
             if (hit == UI_BACK) break;
             if (hit == UI_FILTER) {
-                struct ui_filter menu = {"Sort", {"Name", "Date", "Size", NULL}, sort};
+                struct ui_filter menu = {tr("Sort"), {tr("Name"), tr("Date"), tr("Size"), NULL}, sort};
                 if (ui_filter_menu(&menu, 1)) {
                     sort = menu.current;
                     sort_save();

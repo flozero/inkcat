@@ -39,7 +39,7 @@ Mesuré : l'accueil est là ~9 s après le début du système, le réseau ~8 s, 
 tools/kobo install-boot   # démarrer sur Inkcat (sans risque à relancer)
 tools/kobo nickel         # redémarrer sur Nickel (drapeau use-nickel)
 tools/kobo os             # revenir sur Inkcat
-tools/kobo uninstall-boot # remettre le rcS d'origine
+tools/kobo uninstall-boot # remettre le rcS d'origine (d'abord tools/kobo nickel : sinon l'écran de remise à zéro peut venir)
 tools/kobo log boot       # le journal du démarrage
 ```
 
@@ -81,7 +81,7 @@ ne pas changer le sens des anciens). Le journal : `update/log`.
 
 `tools/kobo push` met une version « dev », que rien ne remplace toute seule (Settings → Version → Check now, puis
 Install, pour revenir aux versions publiées), et efface la version d'avant. Sans recherche automatique :
-`"update_check": false` dans `data/system/settings.json`.
+Settings → Automatic (`"update_check": false` dans `data/system/settings.json`).
 
 À faire une fois :
 
@@ -114,10 +114,11 @@ toucher : la date, « Calendar » et « Timer » ; à côté, les minutes qui re
 `wpa_cli`), rafraîchir l'écran (un flash) et la batterie. La barre de titre de l'app est dessous. Dans les lecteurs
 (mangas, livres) et sur la page d'un carnet, elle n'apparaît qu'avec le menu. L'accueil : la météo en haut, puis une rangée d'icônes, comme sur un téléphone : Reading (un écran avec
 `bin/mangas`, `bin/livres`, `bin/audiobooks` et `bin/words`), Drawing (`bin/notes`), `bin/files`, Games (`bin/games`), Timer (`bin/timer`), Settings : une app absente a « soon » sous son nom.
-Settings → Apps (`apps/home/apps_screen.c`) éteint celles qu'on ne veut pas, la météo comprise (`"hide_games": true` dans
+Settings → Apps (`apps/home/switches.c`) éteint celles qu'on ne veut pas, la météo comprise (`"hide_games": true` dans
 `data/system/settings.json`) : plus de tuile, de « Continue reading » ni de recherche en fond ; leurs données restent.
 
 Dessous (`apps/home/resume.c`) :
+- le prochain événement du calendrier, d'ici une semaine ;
 - « Continue reading » : la dernière lecture, manga ou livre (`data/<app>/recent.json`, `lib/recent.h`). La toucher rouvre
   le lecteur au même endroit (`mangas --continue`, `livres --continue`) ; « Home » dans son menu revient à l'accueil.
 - trois séries au plus qui ont de nouveaux chapitres, les dernières lues d'abord ; les toucher ouvre leur page
@@ -126,7 +127,7 @@ Dessous (`apps/home/resume.c`) :
   serveur MesMangas, écrit `data/mangas/news.json` (jamais `library.json` : l'app peut être ouverte), et télécharge
   ces nouveaux chapitres sur la liseuse (pas ceux déjà lus ; 20 au plus par série et par recherche ; 500 Mo restent
   toujours libres). `data/mangas/auto.json` : combien de chapitres sont déjà passés ici, un chapitre effacé ne revient pas.
-  `"auto_download": false` dans `data/system/settings.json` : pas de téléchargement tout seul.
+  Settings → Automatic (`"auto_download": false`) : pas de téléchargement tout seul.
 
 Reading (`apps/home/stats_panel.c`) montre aussi le temps de lecture : aujourd'hui, les 7 derniers jours (une barre par
 jour), les jours de suite, les chapitres de manga finis. Compté d'une page tournée à la suivante (`lib/stats.h`) ; plus de
@@ -169,19 +170,42 @@ Sur la liseuse (wifi, mesuré) : première requête HTTPS ~230 ms (avec la lectu
 ## La veille (lib/sleep, lib/power)
 
 Le bouton de marche, ou 5 minutes sans toucher l'écran ni un bouton : l'écran de veille (l'heure en grand, la date,
-la météo, le chat, la minuterie et le chronomètre en marche), l'heure mise à jour chaque minute. N'importe quel bouton réveille : le même écran revient, avec un flash (sans, la trace du chat et de l'heure reste).
+la météo, le chat, puis le prochain événement s'il est aujourd'hui ou demain, la minuterie et le chronomètre en marche), l'heure mise à jour chaque minute. N'importe quel bouton réveille : le même écran revient, avec un flash (sans, la trace du chat et de l'heure reste).
 Pendant la veille : éclairage éteint, wifi coupé (`tools/boot/wifi.sh down`, revenu en fond au réveil), la liseuse
 endormie (`mem`, comme KOReader : `state-extended`, 3 s, sync ; à 2 s, le driver de l'écran refusait), réveillée chaque minute par l'alarme du RTC pour
-l'heure, et à la fin d'une minuterie. Branchée : pas de suspend (le noyau MediaTek peut s'y bloquer), juste l'écran et l'éclairage éteint. Si le
+l'heure, et quand une minuterie ou un rappel sonne (`lib/alarm.h`). Branchée : pas de suspend (le noyau MediaTek peut s'y bloquer), juste l'écran et l'éclairage éteint. Si le
 noyau refuse : on réessaie à la minute suivante ; cinq fois de suite, on reste éveillé, l'écran d'avant revient. Pas de veille automatique pendant une session ssh.
 Chaque étape va dans le journal de l'app (`sleep: …`, avec l'heure).
 
+À la place du chat, une image du dossier `Sleep` de la mémoire (`lib/sleep_image.h`, `"sleep_image"`), sur tout l'écran avec un cadre blanc
+pour l'heure : Settings → Sleep la choisit, la page « From phone » en envoie une (coupée à 1264 × 1680 dans le navigateur).
+
 | Réglage | Effet |
 |---|---|
-| `"sleep_after": 300` dans `data/system/settings.json` | le délai, en secondes (0 : jamais) |
+| Settings → Sleep (`"sleep_after": 300` dans `data/system/settings.json`) | le délai, en secondes (0 : jamais) |
 | `SLEEP_AFTER=20` | le même, pour essayer |
 | `SLEEP_TICK_MS=5000` | dans l'émulateur : une « minute » de 5 s |
 | `POWER_FAKE=1`, ou le drapeau `no-suspend` dans `.adds/kobo-os/` | sur la liseuse : la veille sans suspend ni wifi coupé |
+
+## Le SSH
+
+Celui de Kobo (`/etc/init.d/ssh`), ouvert si `.kobo/ssh-enabled` est là. `ssh.sh` (`tools/boot`) l'ouvre, le ferme et met
+le mot de passe, toujours avant d'ouvrir. Settings → SSH s'en sert. L'installateur écrit le mot de passe dans
+`.kobo/ssh-password` ; `start.sh` le met puis efface le fichier au démarrage.
+
+## Débranchée pendant une copie
+
+Un ordinateur garde jusqu'à 45 s ce qu'il a à écrire : la Kobo partie avant, des fichiers restent vides ou coupés. Donc :
+- la dernière ligne de `boot.sh` dit qu'il est entier : sans elle, rcS lance l'interface de Kobo (`patch-rcs.sh`), et les
+  installateurs refont tout ; `start.sh` remet la copie gardée dans `/tmp` au démarrage ;
+- `sums` (`tools/release package`) liste les fichiers d'une version : une copie coupée est abandonnée (`start.sh`, `install.sh`) ;
+- « Disconnect » attend 45 s sans écriture du PC, et la page web attend 50 s avant de dire d'éjecter.
+
+## La langue (lib/lang, lib/french.c)
+
+Settings → Language : anglais ou français (`"language"` dans `data/system/settings.json`). Un texte s'écrit en anglais, dans
+`tr("…")` ; sa traduction est une ligne de `lib/french.c`. `tools/check-french` dit ce qui manque, ce qui ne sert plus, et les
+`%…` qui diffèrent ; une version ne se fabrique pas sans lui. En français, le clavier est en AZERTY.
 
 ## Les tailles (lib/ui.h)
 
@@ -492,7 +516,11 @@ choix de la ville), `lib/weather_icons.h`. Pour essayer sans réseau : `WEATHER_
 `bin/calendar` : un mois en grille, les semaines commencent le lundi, aujourd'hui dans un rond noir. Pas de tuile
 sur l'accueil : on l'ouvre en touchant l'heure de la barre d'état, puis « Calendar », depuis n'importe quelle app ;
 la flèche retour ramène à cette app. Les boutons de page changent de mois ; « Today » (à droite du titre, quand
-un autre mois est affiché) revient au mois d'aujourd'hui. Pas d'événements.
+un autre mois est affiché) revient au mois d'aujourd'hui.
+
+Un point sous un jour : il a des événements. Toucher un jour ouvre sa liste (`day.c`), puis un événement (`edit.c`). Ils sont dans
+`data/calendar/events.json` (`lib/events.h`), lu aussi par l'accueil et l'écran de veille. `ring` : quand le rappel sonne, enlevé une
+fois sonné. La fenêtre est celle de la minuterie (`lib/alarm.h`), dans toutes les apps.
 
 ## Timer
 

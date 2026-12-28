@@ -5,17 +5,18 @@
 
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 #include "wordkit.h"
 
 #define W screen.width
 #define H screen.height
 
 const char *kit_player(int who) {
-    return who == 0 ? "Player 1" : "Player 2";
+    return who == 0 ? tr("Player 1") : tr("Player 2");
 }
 
 void kit_header(const char *title) {
-    ui_text(UI_MARGIN, 30, title, 56, 1, BLACK);
+    ui_text(UI_MARGIN, 30, tr(title), 56, 1, BLACK);
     close_icon(PORT_CLOSE);
 }
 
@@ -52,14 +53,16 @@ struct key {
 };
 #define KEYS 28
 
-// QWERTY ; la dernière rangée entre effacer (à gauche) et valider (à droite).
+// QWERTY, ou AZERTY en français ; la dernière rangée entre effacer (à gauche) et valider (à droite).
 static int keys(struct key *out) {
-    static const char *const rows[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+    static const char *const qwerty[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+    static const char *const azerty[3] = {"AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"};
+    const char *const *rows = lang_french() ? azerty : qwerty;
     float unit = (W - 2 * KIT_KB_SIDE) / 100.0f; // un dixième de touche
     int n = 0, h = KIT_KEY_PITCH - KIT_KEY_GAP;
     for (int row = 0; row < 3; row++) {
         int len = (int)strlen(rows[row]);
-        int start = row == 0 ? 0 : row == 1 ? 5 : 15; // en dixièmes
+        int start = (100 - 10 * len) / 2; // en dixièmes, au milieu
         int top = KIT_KB_TOP + row * KIT_KEY_PITCH;
         if (row == 2) out[n++] = (struct key){KIT_ERASE, 0, {KIT_KB_SIDE, top, (int)(15 * unit) - KIT_KEY_GAP, h}};
         for (int i = 0; i < len; i++) {
@@ -80,7 +83,7 @@ static void draw_key(const struct key *k, const int *known) {
         kit_cell(k->r, label, known ? known[k->ch - 'A'] : UNKNOWN, UI_TEXT + 6);
     } else if (k->kind == KIT_ENTER) {
         ui_fill_round(k->r, UI_RADIUS, BLACK);
-        ui_text_center(k->r, "Enter", UI_TEXT_SMALL + 4, 1, WHITE);
+        ui_text_center(k->r, tr("Enter"), UI_TEXT_SMALL + 4, 1, WHITE);
     } else { // une étiquette avec une croix, comme le clavier de lib/ui
         ui_frame_round(k->r, UI_RADIUS, UI_STROKE, BLACK);
         int cx = k->r.x + k->r.w / 2, cy = k->r.y + k->r.h / 2;
@@ -225,15 +228,15 @@ int kit_choose_secret(const char *title, int setter, int phrase, int min, int ma
     char line[80];
     ui_clear();
     kit_header(title);
-    snprintf(line, sizeof line, "%s, choose a secret %s", kit_player(setter), phrase ? "word or phrase" : "word");
+    snprintf(line, sizeof line, phrase ? tr("%s, choose a secret word or phrase") : tr("%s, choose a secret word"), kit_player(setter));
     ui_text_center((struct ui_rect){0, 200, W, UI_TEXT_TITLE}, line, UI_TEXT_TITLE, 1, BLACK);
-    if (phrase) snprintf(line, sizeof line, "Up to %d letters. %s looks away.", max, kit_player(!setter));
-    else snprintf(line, sizeof line, "%d to %d letters. %s looks away.", min, max, kit_player(!setter));
+    if (phrase) snprintf(line, sizeof line, tr("Up to %d letters. %s looks away."), max, kit_player(!setter));
+    else snprintf(line, sizeof line, tr("%d to %d letters. %s looks away."), min, max, kit_player(!setter));
     ui_text_center((struct ui_rect){0, 280, W, UI_TEXT}, line, UI_TEXT, 0, BLACK);
     draw_secret(&e);
-    ui_button(show_rect(&e), "Show", UI_PLAIN);
-    if (phrase) ui_button(space_rect(&e), "Space", UI_PLAIN);
-    kit_message("Press Enter when it is done.", 0);
+    ui_button(show_rect(&e), tr("Show"), UI_PLAIN);
+    if (phrase) ui_button(space_rect(&e), tr("Space"), UI_PLAIN);
+    kit_message(tr("Press Enter when it is done."), 0);
     kit_keyboard(NULL, 1);
     ui_show_open(); // une nouvelle partie : au propre (l'écran d'avant est souvent en paysage)
 
@@ -243,7 +246,7 @@ int kit_choose_secret(const char *title, int setter, int phrase, int min, int ma
         int len = (int)strlen(text);
         if (ui_inside(show_rect(&e), x, y)) {
             e.shown = !e.shown;
-            ui_button(show_rect(&e), e.shown ? "Hide" : "Show", e.shown ? UI_FILLED : UI_PLAIN);
+            ui_button(show_rect(&e), e.shown ? tr("Hide") : tr("Show"), e.shown ? UI_FILLED : UI_PLAIN);
             draw_secret(&e);
             ui_show_fast(show_rect(&e));
             ui_show(secret_rect(&e));
@@ -265,7 +268,7 @@ int kit_choose_secret(const char *title, int setter, int phrase, int min, int ma
             int letters = 0;
             for (int i = 0; i < len; i++) letters += text[i] != ' ';
             if (letters >= min) break;
-            snprintf(line, sizeof line, "At least %d letters.", min);
+            snprintf(line, sizeof line, tr("At least %d letters."), min);
             kit_message(line, 1);
             ui_show(KIT_MSG_RECT);
             continue;
@@ -287,12 +290,12 @@ int kit_pass(const char *title, int guesser, const char *line, const char *help1
     char head[64];
     ui_clear();
     kit_header(title);
-    snprintf(head, sizeof head, "Pass the reader to %s", kit_player(guesser));
+    snprintf(head, sizeof head, tr("Pass the reader to %s"), kit_player(guesser));
     ui_text_center((struct ui_rect){0, 500, W, 64}, head, 64, 1, BLACK);
     ui_text_center((struct ui_rect){0, 640, W, UI_TEXT}, line, UI_TEXT, 0, BLACK);
     if (help1) ui_text_center((struct ui_rect){0, 1120, W, UI_TEXT_SMALL}, help1, UI_TEXT_SMALL, 0, BLACK);
     if (help2) ui_text_center((struct ui_rect){0, 1170, W, UI_TEXT_SMALL}, help2, UI_TEXT_SMALL, 0, BLACK);
-    ui_button(start, "Start", UI_FILLED);
+    ui_button(start, tr("Start"), UI_FILLED);
     ui_show((struct ui_rect){0, 0, W, H});
     for (;;) {
         int x, y;
@@ -318,10 +321,10 @@ int kit_end(const char *line, const char *reveal, const int score[2]) {
     } else {
         ui_text_center((struct ui_rect){0, area.y + 60, W, 64}, line, 64, 1, BLACK);
     }
-    snprintf(text, sizeof text, "Words found   %s: %d   %s: %d", kit_player(0), score[0], kit_player(1), score[1]);
+    snprintf(text, sizeof text, tr("Words found   %s: %d   %s: %d"), kit_player(0), score[0], kit_player(1), score[1]);
     ui_text_center((struct ui_rect){0, area.y + 260, W, UI_TEXT}, text, UI_TEXT, 0, BLACK);
-    ui_button(again, "Play again", UI_FILLED);
-    ui_button(menu, "Menu", UI_PLAIN);
+    ui_button(again, tr("Play again"), UI_FILLED);
+    ui_button(menu, tr("Menu"), UI_PLAIN);
     // Le clavier fait place au résultat : un grand changement, au propre avec un flash (la partie est finie).
     display_prepare(area.x, area.y, area.w, area.h);
     ui_show_open();

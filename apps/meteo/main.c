@@ -13,6 +13,7 @@
 #include <time.h>
 
 #include "forecast.h"
+#include "lang.h"
 #include "weather_icons.h"
 #include "net.h"
 #include "timing.h"
@@ -66,11 +67,11 @@ static int weekday(const char *date) {
 
 // La barre de titre : la ville, et un petit chevron ⌄ après elle (on peut en changer).
 static void draw_bar(void) {
-    const char *title = have_place ? place.name : "Weather";
-    ui_title_bar(title, "Refresh");
+    const char *title = have_place ? place.name : tr("Weather");
+    ui_title_bar(title, tr("Refresh"));
     int width = ui_text_width(title, UI_TEXT_TITLE, 1);
     int x = UI_BACK_WIDTH + width + UI_GAP, y = UI_STATUS_HEIGHT + UI_TITLE_HEIGHT / 2 + 4;
-    int action = screen.width - UI_MARGIN - ui_text_width("Refresh", UI_TEXT, 1);
+    int action = screen.width - UI_MARGIN - ui_text_width(tr("Refresh"), UI_TEXT, 1);
     if (x + 30 < action - UI_GAP) {
         ui_line(x - 12, y - 7, x, y + 5, UI_STROKE, BLACK);
         ui_line(x, y + 5, x + 12, y - 7, UI_STROKE, BLACK);
@@ -89,7 +90,7 @@ static void draw_now(void) {
     ui_text(x, NOW_TOP, degrees(a, sizeof a, f->temperature), TEMP_SIZE, 1, BLACK);
     ui_text_fit(x, NOW_TOP + TEMP_SIZE + 4, screen.width - UI_MARGIN - x, weather_condition(f->code), UI_TEXT_TITLE, 0,
                 BLACK);
-    snprintf(text, sizeof text, "Feels %s  ·  Wind %d km/h  ·  Rain %d%%", degrees(a, sizeof a, f->feels_like), f->wind,
+    snprintf(text, sizeof text, tr("Feels %s  ·  Wind %d km/h  ·  Rain %d%%"), degrees(a, sizeof a, f->feels_like), f->wind,
              f->rain);
     ui_text_fit(x, NOW_TOP + TEMP_SIZE + 4 + UI_TEXT_TITLE + 24, screen.width - UI_MARGIN - x, text, UI_TEXT_SMALL, 0,
                 BLACK);
@@ -111,7 +112,7 @@ static void draw_hours(void) {
         struct ui_rect column = {UI_MARGIN + c * width, HOURS_TOP, width, 0};
         char label[16], a[16];
         snprintf(label, sizeof label, "%.5s", h->time + 11); // « 18:00 »
-        ui_text_center((struct ui_rect){column.x, HOURS_TOP, width, UI_TEXT_SMALL}, c == 0 ? "Now" : label,
+        ui_text_center((struct ui_rect){column.x, HOURS_TOP, width, UI_TEXT_SMALL}, c == 0 ? tr("Now") : label,
                        UI_TEXT_SMALL, c == 0, BLACK);
         weather_icon(column.x + width / 2, HOURS_TOP + UI_TEXT_SMALL + 20 + HOUR_ICON / 2, HOUR_ICON, h->code, h->day);
         ui_text_center((struct ui_rect){column.x, HOURS_TOP + UI_TEXT_SMALL + 40 + HOUR_ICON, width, UI_TEXT},
@@ -138,7 +139,7 @@ static void draw_days(void) {
         int y = DAYS_TOP + (i - first) * DAY_HEIGHT, middle = y + DAY_HEIGHT / 2;
         char a[16];
         if (i > first) ui_fill((struct ui_rect){UI_MARGIN, y, right - UI_MARGIN, 2}, BLACK);
-        ui_text(UI_MARGIN, middle - UI_TEXT / 2, i == first ? "Today" : names[weekday(d->date)], UI_TEXT, i == first,
+        ui_text(UI_MARGIN, middle - UI_TEXT / 2, i == first ? tr("Today") : tr(names[weekday(d->date)]), UI_TEXT, i == first,
                 BLACK);
         weather_icon(UI_MARGIN + 250, middle, DAY_ICON, d->code, 1);
         if (d->rain >= 10) {
@@ -171,11 +172,11 @@ static void draw_updated(void) {
     char text[64];
     struct tm t;
     localtime_r(&forecast.updated, &t);
-    snprintf(text, sizeof text, "Updated %02d:%02d", t.tm_hour, t.tm_min);
+    snprintf(text, sizeof text, tr("Updated %02d:%02d"), t.tm_hour, t.tm_min);
     if (time(NULL) - forecast.updated > 20 * 3600) { // pas d'aujourd'hui : la date aussi
-        static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "month|May", "Jun",
                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        snprintf(text, sizeof text, "Updated %s %d, %02d:%02d", months[t.tm_mon], t.tm_mday, t.tm_hour, t.tm_min);
+        snprintf(text, sizeof text, tr("Updated %s %d, %02d:%02d"), tr(months[t.tm_mon]), t.tm_mday, t.tm_hour, t.tm_min);
     }
     ui_text_center((struct ui_rect){0, screen.height - UI_MARGIN - UI_TEXT_SMALL, screen.width, UI_TEXT_SMALL}, text,
                    UI_TEXT_SMALL, 0, BLACK);
@@ -195,8 +196,8 @@ static void draw(void) {
 
 // Rien à montrer : pourquoi, au milieu (pas de ville trouvée, ou pas de réseau).
 static void draw_empty(void) {
-    const char *title = offline ? "No connection" : "No city";
-    const char *hint = offline ? "Tap Refresh to try again" : "Tap the title to choose one";
+    const char *title = offline ? tr("No connection") : tr("No city");
+    const char *hint = offline ? tr("Tap Refresh to try again") : tr("Tap the title to choose one");
     ui_text_center((struct ui_rect){0, 560, screen.width, UI_TEXT_TITLE}, title, UI_TEXT_TITLE, 1, BLACK);
     ui_text_center((struct ui_rect){0, 560 + UI_TEXT_TITLE + 30, screen.width, UI_TEXT}, hint, UI_TEXT, 0, BLACK);
 }
@@ -211,7 +212,7 @@ static time_t last_try;
 static int update(int quiet) {
     last_try = time(NULL);
     long start = now_ms();
-    if (!quiet) ui_message("Loading…");
+    if (!quiet) ui_message(tr("Loading…"));
     int found = have_place ? 1 : place_default(&place);
     have_place = found == 1;
     int ok = have_place && forecast_fetch(&place, &forecast);
@@ -229,7 +230,7 @@ static int update(int quiet) {
             draw_empty();
             ui_show(full());
         } else {
-            ui_say("No connection", 1500);
+            ui_say(tr("No connection"), 1500);
         }
     }
     return ok;

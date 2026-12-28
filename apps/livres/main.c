@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "doc.h"
+#include "lang.h"
 #include "media.h"
 #include "reader.h"
 #include "shelf.h"
@@ -45,7 +46,7 @@ int main(int argc, char **argv) {
     if (argc == 2) { // un livre ouvert depuis Files
         char path[PATH_MAX];
         if (!realpath(argv[1], path)) snprintf(path, sizeof path, "%s", argv[1]);
-        reader_back_label = "Files";
+        reader_back_label = tr("Files");
         int result = shelf_open(path);
         store_save();
         return result < 0;

@@ -20,7 +20,8 @@ import (
 
 // Des variables : les essais mettent les leurs (go build -ldflags "-X main.publicKey=… -X main.releasesURL=…").
 var (
-	releasesURL = "https://api.github.com/repos/flozero/inkcat/releases?per_page=30"
+	// La liste que lit aussi la page web (site/build.py, releases) ; les paquets sont à côté.
+	releasesURL = "https://inkcat.app/releases/list.json"
 	// La clé publique des mises à jour, la même que apps/update/key.h (vérifié par release_test.go).
 	publicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE89mjf+F7nff3uLowVX5+bFmCbxUN6Z04CE1Ega1QqCDmi2mTzwII3PJm73ZGpE94XShfCbdwCqhIn0+h8cfMWA=="
 )
@@ -31,8 +32,8 @@ const maxPackage = 300 << 20
 type release struct {
 	Version string `json:"version"`
 	Notes   string `json:"notes"`
-	file    string
-	size    int64
+	File    string `json:"file"`
+	Size    int64  `json:"size"`
 }
 
 var client = &http.Client{Timeout: 10 * time.Minute}
@@ -61,32 +62,10 @@ func listReleases() ([]release, error) {
 		return nil, errors.New("Cannot get the list of versions. Check your internet connection")
 	}
 	defer response.Body.Close()
-	var published []struct {
-		Body       string `json:"body"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-		Assets     []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-			Size int64  `json:"size"`
-		} `json:"assets"`
-	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 8<<20)).Decode(&published); err != nil {
+	var found []release
+	if err := json.NewDecoder(io.LimitReader(response.Body, 8<<20)).Decode(&found); err != nil {
 		log.Print(err)
 		return nil, errors.New("Cannot read the list of versions")
-	}
-	var found []release
-	for _, p := range published {
-		if p.Draft || p.Prerelease {
-			continue
-		}
-		for _, asset := range p.Assets {
-			name, isZip := strings.CutSuffix(asset.Name, ".zip")
-			version, ours := strings.CutPrefix(name, "inkcat-")
-			if isZip && ours {
-				found = append(found, release{Version: version, Notes: p.Body, file: asset.URL, size: asset.Size})
-			}
-		}
 	}
 	if len(found) == 0 {
 		return nil, errors.New("No version is published yet")
@@ -131,13 +110,14 @@ func read(url string, limit int64, step func(done int64)) ([]byte, error) {
 
 func (r *release) download(progress func(string, int)) (*inkcatPackage, error) {
 	failed := errors.New("The download did not finish. Check your internet connection and try again")
-	signature, err := read(r.file+".sig", 4096, func(int64) {})
+	file := releasesURL[:strings.LastIndex(releasesURL, "/")+1] + r.File
+	signature, err := read(file+".sig", 4096, func(int64) {})
 	if err != nil {
 		log.Print(err)
 		return nil, failed
 	}
-	data, err := read(r.file, maxPackage, func(done int64) {
-		progress("Downloading…", int(done*50/max(r.size, done, 1)))
+	data, err := read(file, maxPackage, func(done int64) {
+		progress("Downloading…", int(done*50/max(r.Size, done, 1)))
 	})
 	if err != nil {
 		log.Print(err)

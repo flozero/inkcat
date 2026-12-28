@@ -17,6 +17,7 @@
 #include "download_status.h"
 #include "fetch.h"
 #include "json_file.h"
+#include "lang.h"
 #include "library.h"
 #include "paths.h"
 #include "timing.h"
@@ -408,7 +409,7 @@ int downloads_pages(const struct source *src, const struct series *s, const stru
     memset(out, 0, sizeof *out);
     out->items = calloc(count, sizeof *out->items);
     if (!out->items) {
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     out->count = count;

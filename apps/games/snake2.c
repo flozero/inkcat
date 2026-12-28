@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "games.h"
+#include "lang.h"
 #include "timing.h"
 
 #define CELL 40
@@ -62,14 +63,14 @@ static void draw_food(void) {
 static void draw_band(void) {
     ui_fill((struct ui_rect){0, 0, LAND_W, TOP - 8}, WHITE);
     char text[32];
-    snprintf(text, sizeof text, "Left  %d", wins[LEFT]);
+    snprintf(text, sizeof text, tr("Left  %d"), wins[LEFT]);
     ui_text(UI_MARGIN, 24, text, UI_TEXT_TITLE, 1, BLACK);
     ui_fill((struct ui_rect){UI_MARGIN + ui_text_width(text, UI_TEXT_TITLE, 1) + 24, 36, 28, 28}, BLACK);
-    snprintf(text, sizeof text, "%d  Right", wins[RIGHT]);
+    snprintf(text, sizeof text, tr("%d  Right"), wins[RIGHT]);
     int w = ui_text_width(text, UI_TEXT_TITLE, 1), x = LAND_W - UI_TOUCH - UI_GAP - w;
     ui_text(x, 24, text, UI_TEXT_TITLE, 1, BLACK);
     ui_frame((struct ui_rect){x - 24 - 28, 36, 28, 28}, 7, BLACK);
-    text_mid(LAND_W / 2, 30, "Tap: turn right   Hold: turn left", UI_TEXT, 0, BLACK);
+    text_mid(LAND_W / 2, 30, tr("Tap: turn right   Hold: turn left"), UI_TEXT, 0, BLACK);
     close_icon(LAND_CLOSE);
 }
 
@@ -236,8 +237,8 @@ static int play_round(struct pads *p) {
 }
 
 int snake2_play(void) {
-    if (ready_screen("Snake", "Tap your button: turn right. Hold it: turn left.",
-                     "Don't hit a wall, yourself or the other snake. First to 3 rounds."))
+    if (ready_screen(tr("Snake"), tr("Tap your button: turn right. Hold it: turn left."),
+                     tr("Don't hit a wall, yourself or the other snake. First to 3 rounds.")))
         return 0;
     struct pads p;
     pads_reset(&p);
@@ -246,16 +247,16 @@ int snake2_play(void) {
         if (play_round(&p)) return 0;
         char title[64], line[64];
         int left_dead = snakes[LEFT].dead, right_dead = snakes[RIGHT].dead;
-        snprintf(line, sizeof line, "Left %d - %d Right", wins[LEFT], wins[RIGHT]);
+        snprintf(line, sizeof line, tr("Left %d - %d Right"), wins[LEFT], wins[RIGHT]);
         if (wins[LEFT] == WIN_ROUNDS || wins[RIGHT] == WIN_ROUNDS) {
-            snprintf(title, sizeof title, "%s wins the match", wins[LEFT] == WIN_ROUNDS ? "Left" : "Right");
-            if (ready_screen(title, line, "Rematch? Both press your button.")) return 0;
+            snprintf(title, sizeof title, tr("%s wins the match"), wins[LEFT] == WIN_ROUNDS ? tr("Left") : tr("Right"));
+            if (ready_screen(title, line, tr("Rematch? Both press your button."))) return 0;
             wins[LEFT] = wins[RIGHT] = 0;
         } else {
-            snprintf(title, sizeof title, "%s", left_dead && right_dead ? "Draw"
-                                                : left_dead           ? "Right takes the round"
-                                                                      : "Left takes the round");
-            if (ready_screen(title, line, "Next round: both press your button.")) return 0;
+            snprintf(title, sizeof title, "%s", left_dead && right_dead ? tr("snake|Draw")
+                                                : left_dead           ? tr("Right takes the round")
+                                                                      : tr("Left takes the round"));
+            if (ready_screen(title, line, tr("Next round: both press your button."))) return 0;
         }
         pads_reset(&p);
     }

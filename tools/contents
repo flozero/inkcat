@@ -5,3 +5,4 @@ dict
 tools/boot/start.sh
 tools/boot/wifi.sh
 tools/boot/bt.sh
+tools/boot/ssh.sh

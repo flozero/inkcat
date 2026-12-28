@@ -35,9 +35,10 @@
 #include <string.h>
 
 #include "buttons.h"
-#include "countdown.h"
+#include "alarm.h"
 #include "display.h"
 #include "draw.h"
+#include "lang.h"
 #include "pen_ink.h"
 #include "sleep.h"
 #include "status.h"
@@ -492,8 +493,8 @@ static void refresh(void) {
 
 static void menu(void) {
     struct ui_filter groups[] = {
-        {"Page", {"Blank", "Lined", "Grid"}, c.page.template},
-        {"Export", {"Page as PNG"}, -1},
+        {tr("Page"), {tr("Blank"), tr("Lined"), tr("Grid")}, c.page.template},
+        {tr("Export"), {tr("Page as PNG")}, -1},
     };
     // Le temps du menu, la barre d'état remplace la barre d'outils : la lumière, le wifi…
     ui_status_bar(1);
@@ -509,10 +510,10 @@ static void menu(void) {
         if (notebook_export(c.book, c.index, &c.page, path, sizeof path) == 0) {
             const char *shown = strstr(path, "Notes/"); // « Notes/Carnet/page-2.png »
             char text[800];
-            snprintf(text, sizeof text, "Saved %s", shown ? shown : path);
+            snprintf(text, sizeof text, tr("Saved %s"), shown ? shown : path);
             ui_say(text, 1800);
         } else {
-            ui_say("Export failed", 1800);
+            ui_say(tr("Export failed"), 1800);
         }
         return;
     }
@@ -535,8 +536,8 @@ static void new_page(void) {
 
 static void delete_page(void) {
     char question[64];
-    snprintf(question, sizeof question, "Delete page %d?", c.index + 1);
-    if (!ui_confirm(question, "Delete", "Cancel")) return;
+    snprintf(question, sizeof question, tr("Delete page %d?"), c.index + 1);
+    if (!ui_confirm(question, tr("Delete"), tr("Cancel"))) return;
     c.dirty = 0; // rien à garder
     notebook_delete_page(c.book, c.index);
     int index = c.index < c.book->pages ? c.index : c.book->pages - 1;
@@ -604,7 +605,7 @@ void canvas_open(struct notebook *book) {
         }
         long idle = down ? -1 : sleep_wait_ms(); // la veille (lib/sleep.h), pas pendant un trait
         if (idle >= 0 && (wait < 0 || idle < wait)) wait = idle;
-        long ring = down ? -1 : countdown_left_ms(); // la minuterie (lib/countdown.h), pas pendant un trait
+        long ring = down ? -1 : alarm_left_ms(); // la minuterie ou un rappel (lib/alarm.h), pas pendant un trait
         if (ring >= 0 && (wait < 0 || ring < wait)) wait = ring;
         struct pollfd fds[4] = {{touch_fd(), POLLIN, 0}, {buttons_fd(), POLLIN, 0}, {pen_ink_fd(), POLLIN, 0},
                                 {buttons_power_fd(), POLLIN, 0}};
@@ -665,7 +666,7 @@ void canvas_open(struct notebook *book) {
         if (!down) {
             pen_ink_flush();
             if (sleep_check()) down = 0, pressed = -1; // la veille : au réveil, la même page
-            if (countdown_ring()) pressed = -1;
+            if (alarm_ring()) pressed = -1;
         }
 
         now = now_ms();

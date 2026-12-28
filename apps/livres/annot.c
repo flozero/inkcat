@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "display.h"
+#include "lang.h"
 #include "pen_ink.h"
 #include "sleep.h"
 #include "timing.h"
@@ -45,8 +46,10 @@ static int thickness_of(int t) {
 
 const char *annot_tool_name(void) {
     static char name[40];
-    snprintf(name, sizeof name, "%s %s", colors[color_of(settings.color)].name,
-             settings.tool == ANNOT_PEN ? "pen" : "marker");
+    char color[24];
+    snprintf(color, sizeof color, "%s", tr(colors[color_of(settings.color)].name));
+    if (lang_french()) color[0] |= 32; // « Stylo bleu »
+    snprintf(name, sizeof name, settings.tool == ANNOT_PEN ? tr("%s pen") : tr("%s marker"), color);
     return name;
 }
 
@@ -601,19 +604,19 @@ static struct annot_menu_layout menu_layout(void) {
 static void draw_menu(const struct annot_menu_layout *l) {
     struct ui_rect p = l->panel;
     ui_modal_bottom(p);
-    ui_modal_header(p, "Annotate", NULL, 0);
+    ui_modal_header(p, tr("Annotate"), NULL, 0);
     int tool = settings.tool == ANNOT_PEN, color = color_of(settings.color), thickness = thickness_of(settings.thickness);
-    row_label(p, l->tool_top, "Tool");
-    ui_option(cell(p, l->tool_top, 0, 2, LABEL), "Marker", tool == ANNOT_MARKER);
-    ui_option(cell(p, l->tool_top, 1, 2, LABEL), "Pen", tool == ANNOT_PEN);
-    row_label(p, l->color_top, "Colour");
+    row_label(p, l->tool_top, tr("Tool"));
+    ui_option(cell(p, l->tool_top, 0, 2, LABEL), tr("Marker"), tool == ANNOT_MARKER);
+    ui_option(cell(p, l->tool_top, 1, 2, LABEL), tr("Pen"), tool == ANNOT_PEN);
+    row_label(p, l->color_top, tr("Colour"));
     for (int k = 0; k < ANNOT_COLORS; k++) swatch(cell(p, l->color_top, k, ANNOT_COLORS, LABEL), k, k == color, tool == ANNOT_PEN);
-    row_label(p, l->thickness_top, "Size");
+    row_label(p, l->thickness_top, tr("Size"));
     for (int k = 0; k < ANNOT_THICKNESSES; k++) {
         thickness_button(cell(p, l->thickness_top, k, ANNOT_THICKNESSES, LABEL), k, tool, k == thickness);
     }
-    ui_button(l->finger, "Use finger", UI_PLAIN);
-    ui_button(l->done, "Done", UI_FILLED);
+    ui_button(l->finger, tr("Use finger"), UI_PLAIN);
+    ui_button(l->done, tr("Done"), UI_FILLED);
 }
 
 int annot_menu(void) {
@@ -700,7 +703,7 @@ static struct edit_layout edit_layout(const struct mark *m) {
 static void draw_edit(const struct edit_layout *l, const struct mark *m) {
     struct ui_rect p = l->panel;
     ui_modal_bottom(p);
-    ui_modal_header(p, m->kind == MARK_HIGHLIGHT ? "Highlight" : "Drawing", NULL, 0);
+    ui_modal_header(p, m->kind == MARK_HIGHLIGHT ? tr("Highlight") : tr("Drawing"), NULL, 0);
     int x = p.x + UI_PAD, w = p.w - 2 * UI_PAD;
     if (l->quote_h) {
         char quoted[420];
@@ -708,13 +711,13 @@ static void draw_edit(const struct edit_layout *l, const struct mark *m) {
         ui_text_wrap((struct ui_rect){x, l->quote_top, w, l->quote_h}, quoted, UI_TEXT_SMALL, 0, 3, BLACK);
     }
     if (l->note_h) ui_text_wrap((struct ui_rect){x, l->note_top, w, l->note_h}, m->note, UI_TEXT, 1, 5, BLACK);
-    row_label(p, l->color_top, "Colour");
+    row_label(p, l->color_top, tr("Colour"));
     for (int k = 0; k < ANNOT_COLORS; k++) {
         swatch(cell(p, l->color_top, k, ANNOT_COLORS, LABEL), k, k == color_of(m->color), m->kind == MARK_DRAWING);
     }
-    ui_button(l->remove, "Delete", UI_PLAIN);
-    ui_button(l->comment, m->note[0] ? "Edit comment" : "Comment", UI_PLAIN);
-    ui_button(l->done, "Done", UI_FILLED);
+    ui_button(l->remove, tr("Delete"), UI_PLAIN);
+    ui_button(l->comment, m->note[0] ? tr("Edit comment") : tr("Comment"), UI_PLAIN);
+    ui_button(l->done, tr("Done"), UI_FILLED);
 }
 
 int annot_edit(const struct annot_view *v, int i, const struct book *b, struct ui_rect *redraw) {

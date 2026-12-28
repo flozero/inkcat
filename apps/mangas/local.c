@@ -20,6 +20,7 @@
 
 #include "fetch.h"
 #include "image.h"
+#include "lang.h"
 #include "miniz.h"
 #include "paths.h"
 #include "source.h"
@@ -150,7 +151,7 @@ static int zip_extract(const char *zip_path, int index, const char *path) {
     mz_zip_archive zip;
     memset(&zip, 0, sizeof zip);
     if (!mz_zip_reader_init_file(&zip, zip_path, 0)) {
-        source_fail("unreadable archive");
+        source_fail(tr("unreadable archive"));
         return -1;
     }
     char partial[700];
@@ -159,7 +160,7 @@ static int zip_extract(const char *zip_path, int index, const char *path) {
     mz_zip_reader_end(&zip);
     if (!ok) {
         unlink(partial);
-        source_fail("damaged archive");
+        source_fail(tr("damaged archive"));
         return -1;
     }
     return 0;
@@ -246,7 +247,7 @@ static int local_details(struct series *s) {
         s->description[n] = 0;
         fclose(f);
     } else {
-        snprintf(s->description, sizeof s->description, "On device, in Mangas/%s", s->id);
+        snprintf(s->description, sizeof s->description, tr("On device, in Mangas/%s"), s->id);
     }
     // Le sens : des images bien plus hautes que larges, c'est un webtoon (vertical).
     s->direction = DIRECTION_HORIZONTAL;
@@ -282,20 +283,20 @@ static int local_chapters(const struct series *s, struct chapters *out) {
     names_free(&images);
     if (count == 0) {
         names_free(&list);
-        source_fail("no chapter in Mangas/%s", s->id);
+        source_fail(tr("no chapter in Mangas/%s"), s->id);
         return -1;
     }
     out->items = calloc(count, sizeof *out->items);
     if (!out->items) {
         names_free(&list);
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     out->count = count;
     for (int i = 0; i < count; i++) out->items[i].number = -1; // le numéro : dans le nom
     if (list.count == 0) { // les images sont directement dans le dossier de la série
         snprintf(out->items[0].id, sizeof out->items[0].id, ".");
-        snprintf(out->items[0].name, sizeof out->items[0].name, "Single chapter");
+        snprintf(out->items[0].name, sizeof out->items[0].name, tr("Single chapter"));
     }
     for (int i = 0; i < list.count; i++) {
         snprintf(out->items[i].id, sizeof out->items[i].id, "%s", list.items[i]);
@@ -324,7 +325,7 @@ static int pages_at(const char *path, const char *name, struct pages *out) {
         int *entries;
         int count = zip_images(path, &entries);
         if (count < 0) {
-            source_fail("unreadable archive: %s", name);
+            source_fail(tr("unreadable archive: %s"), name);
             return -1;
         }
         out->items = calloc(count ? count : 1, sizeof *out->items);
@@ -341,7 +342,7 @@ static int pages_at(const char *path, const char *name, struct pages *out) {
         free(entries);
     }
     if (out->count == 0) {
-        source_fail("no image in %s", name);
+        source_fail(tr("no image in %s"), name);
         return -1;
     }
     return 0;
@@ -407,7 +408,7 @@ static int file_chapters(const struct series *s, struct chapters *out) {
     out->items = calloc(1, sizeof *out->items);
     out->count = out->items ? 1 : 0;
     if (!out->items) {
-        source_fail("out of memory");
+        source_fail(tr("out of memory"));
         return -1;
     }
     snprintf(out->items[0].id, sizeof out->items[0].id, ".");

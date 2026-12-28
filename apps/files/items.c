@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "files.h"
+#include "lang.h"
 #include "storage.h"
 #include "paths.h"
 
@@ -134,9 +135,10 @@ int kind_of(const char *name) {
 }
 
 void item_subtitle(const struct item *it, char *out, size_t size) {
-    char type[16] = "File", bytes[32];
+    char type[16], bytes[32];
+    snprintf(type, sizeof type, "%s", tr("File"));
     if (it->folder) { // sa taille : sur la liseuse seulement (un drive ne la donne pas)
-        const char *what = it->kind == KIND_MANGA ? "Image folder · Manga" : "Folder";
+        const char *what = it->kind == KIND_MANGA ? tr("Image folder · Manga") : tr("Folder");
         if (it->size <= 0) {
             snprintf(out, size, "%s", what);
             return;

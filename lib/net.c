@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include "lang.h"
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/error.h"
@@ -59,7 +60,7 @@ void net_set_timeout(int ms) {
 static void fail(const char *format, ...) {
     va_list args;
     va_start(args, format);
-    vsnprintf(error, sizeof error, format, args);
+    vsnprintf(error, sizeof error, tr(format), args);
     va_end(args);
 }
 
@@ -246,7 +247,7 @@ static int connection_fill(struct connection *c) {
         break;
     }
     if (received < 0) {
-        fail(received == MBEDTLS_ERR_SSL_TIMEOUT ? "timed out" : "cannot read");
+        fail(received == MBEDTLS_ERR_SSL_TIMEOUT ? tr("timed out") : tr("cannot read"));
         return -1;
     }
     c->start = 0;

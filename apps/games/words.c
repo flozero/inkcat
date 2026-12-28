@@ -17,6 +17,7 @@
 
 #include "display.h"
 #include "games.h"
+#include "lang.h"
 #include "wordkit.h"
 
 #define MIN_LEN 3
@@ -86,7 +87,7 @@ static void judge(const char *guess, int *marks) {
 
 static void status_line(void) {
     char line[64];
-    snprintf(line, sizeof line, "%s: try %d of %d", kit_player(!g.setter), g.count + 1, TRIES);
+    snprintf(line, sizeof line, tr("%s: try %d of %d"), kit_player(!g.setter), g.count + 1, TRIES);
     kit_message(line, 0);
 }
 
@@ -121,7 +122,7 @@ static int guess_word(void) {
         } else if (kind == KIT_ENTER) {
             if (len < g.len) {
                 char line[64];
-                snprintf(line, sizeof line, "The word has %d letters.", g.len);
+                snprintf(line, sizeof line, tr("The word has %d letters."), g.len);
                 kit_message(line, 1);
                 ui_show(KIT_MSG_RECT);
                 continue;
@@ -148,11 +149,10 @@ static int guess_word(void) {
     char line[80];
     if (won) {
         g.score[!g.setter]++;
-        snprintf(line, sizeof line, "%s found it in %d %s!", kit_player(!g.setter), g.count,
-                 g.count == 1 ? "try" : "tries");
+        snprintf(line, sizeof line, tr_count(g.count, "%s found it in %d try!", "%s found it in %d tries!"), kit_player(!g.setter), g.count);
         return kit_end(line, NULL, g.score);
     }
-    return kit_end("Out of tries. The word was", g.secret, g.score);
+    return kit_end(tr("Out of tries. The word was"), g.secret, g.score);
 }
 
 int words_play(void) {
@@ -163,9 +163,9 @@ int words_play(void) {
         if (kit_choose_secret(TITLE, g.setter, 0, MIN_LEN, MAX_LEN, g.secret)) return 0;
         g.len = (int)strlen(g.secret);
         char line[64];
-        snprintf(line, sizeof line, "A word of %d letters. %d tries to find it.", g.len, TRIES);
-        if (kit_pass(TITLE, !g.setter, line, "Green: right place.   Orange with a dot: elsewhere.",
-                     "Outline only: not in the word.")) {
+        snprintf(line, sizeof line, tr("A word of %d letters. %d tries to find it."), g.len, TRIES);
+        if (kit_pass(TITLE, !g.setter, line, tr("Green: right place.   Orange with a dot: elsewhere."),
+                     tr("Outline only: not in the word."))) {
             return 0;
         }
         if (guess_word()) return 0;

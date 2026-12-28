@@ -13,6 +13,7 @@
 #include <time.h>
 
 #include "canvas.h"
+#include "lang.h"
 #include "notebook.h"
 #include "ui.h"
 
@@ -49,7 +50,10 @@ static struct ui_rect tile_rect(int i) {
 static void format_date(time_t when, char *out, size_t size) {
     time_t now = time(NULL);
     struct tm then = *localtime(&when), today = *localtime(&now);
-    strftime(out, size, then.tm_year == today.tm_year ? "%b %e" : "%b %e, %Y", &then);
+    char month[8];
+    strftime(month, sizeof month, "%b", &then);
+    if (then.tm_year == today.tm_year) snprintf(out, size, tr("%s %d"), tr(month), then.tm_mday);
+    else snprintf(out, size, tr("%s %d, %d"), tr(month), then.tm_mday, 1900 + then.tm_year);
     // %e met un espace devant les jours à un chiffre : « Dec  9 » → « Dec 9 ».
     char *double_space = strstr(out, "  ");
     if (double_space) memmove(double_space, double_space + 1, strlen(double_space));
@@ -94,9 +98,9 @@ static int tile_at(int x, int y) {
 
 static void draw_list(void) {
     ui_clear();
-    ui_title_bar("Drawing", "New");
+    ui_title_bar(tr("Drawing"), tr("New"));
     if (book_count == 0) {
-        ui_text_center((struct ui_rect){0, GRID_TOP, screen.width, 300}, "No drawings yet. Tap New.", UI_TEXT, 0, BLACK);
+        ui_text_center((struct ui_rect){0, GRID_TOP, screen.width, 300}, tr("No drawings yet. Tap New."), UI_TEXT, 0, BLACK);
     }
     for (int i = 0; i < tiles_on_page(); i++) draw_tile(i);
     ui_pager(grid_page, grid_pages(), 0);
@@ -112,7 +116,7 @@ static void reload(void) {
 static void default_name(char *out, size_t size) {
     char date[32];
     format_date(time(NULL), date, sizeof date);
-    snprintf(out, size, "Drawing %s", date);
+    snprintf(out, size, tr("Drawing %s"), date);
 }
 
 static void open_book(struct notebook *n) {
@@ -126,11 +130,11 @@ static void open_book(struct notebook *n) {
 static void create_book(void) {
     char name[128];
     default_name(name, sizeof name);
-    if (!ui_keyboard("Name", name, sizeof name)) return;
+    if (!ui_keyboard(tr("Name"), name, sizeof name)) return;
     if (!name[0]) default_name(name, sizeof name);
     struct notebook n;
     if (notebook_create(&n, name) < 0) {
-        ui_message("Could not create the notebook");
+        ui_message(tr("Could not create the notebook"));
         return;
     }
     grid_page = 0; // le nouveau carnet est le premier
@@ -140,18 +144,18 @@ static void create_book(void) {
 // L'appui long : renommer ou supprimer.
 static void book_menu(int i) {
     struct notebook *n = &books[grid_page * PER_PAGE + i];
-    struct ui_filter group = {n->name, {"Rename", "Delete"}, -1};
+    struct ui_filter group = {n->name, {tr("Rename"), tr("Delete")}, -1};
     if (!ui_filter_menu(&group, 1)) return;
     if (group.current == 0) {
         char name[128];
         snprintf(name, sizeof name, "%s", n->name);
-        if (!ui_keyboard("Name", name, sizeof name) || !name[0]) return;
+        if (!ui_keyboard(tr("Name"), name, sizeof name) || !name[0]) return;
         snprintf(n->name, sizeof n->name, "%s", name);
         notebook_touch(n);
     } else {
         char question[200];
-        snprintf(question, sizeof question, "Delete %s?", n->name);
-        if (!ui_confirm(question, "Delete", "Cancel")) return;
+        snprintf(question, sizeof question, tr("Delete %s?"), n->name);
+        if (!ui_confirm(question, tr("Delete"), tr("Cancel"))) return;
         notebook_delete(n);
     }
     reload();

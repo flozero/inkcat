@@ -1,13 +1,14 @@
-// Le clavier QWERTY et le pavé numérique (lib/ui.h : ui_keyboard, ui_number_pad).
+// Le clavier et le pavé numérique (lib/ui.h : ui_keyboard, ui_number_pad).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "screen.h"
+#include "lang.h"
 #include "ui.h"
 
 // ---------------------------------------------------------------------------
-// Clavier QWERTY (les accents sur la page « 123 »)
+// Clavier QWERTY, ou AZERTY en français (tous les accents sur la page « 123 »)
 // ---------------------------------------------------------------------------
 
 enum { KEY_CHAR, KEY_SHIFT, KEY_ERASE, KEY_LAYER, KEY_SPACE, KEY_OK };
@@ -18,11 +19,17 @@ struct key {
 };
 #define C(s) {s, 10, KEY_CHAR}
 #define ROWS 4
-static const struct key letters[ROWS][11] = {
+static const struct key qwerty[ROWS][11] = {
     {C("q"), C("w"), C("e"), C("r"), C("t"), C("y"), C("u"), C("i"), C("o"), C("p")},
     {C("a"), C("s"), C("d"), C("f"), C("g"), C("h"), C("j"), C("k"), C("l"), C("'")},
     {{"", 15, KEY_SHIFT}, C("z"), C("x"), C("c"), C("v"), C("b"), C("n"), C("m"), {"", 15, KEY_ERASE}},
     {{"123", 15, KEY_LAYER}, C(","), {"space", 50, KEY_SPACE}, C("."), {"OK", 15, KEY_OK}},
+};
+static const struct key azerty[ROWS][11] = {
+    {C("a"), C("z"), C("e"), C("r"), C("t"), C("y"), C("u"), C("i"), C("o"), C("p")},
+    {C("q"), C("s"), C("d"), C("f"), C("g"), C("h"), C("j"), C("k"), C("l"), C("m")},
+    {{"", 15, KEY_SHIFT}, C("w"), C("x"), C("c"), C("v"), C("b"), C("n"), C("'"), {"", 15, KEY_ERASE}},
+    {{"123", 15, KEY_LAYER}, C("é"), C("è"), C("à"), {"space", 30, KEY_SPACE}, C("."), {"OK", 15, KEY_OK}},
 };
 static const struct key symbols[ROWS][11] = {
     {C("1"), C("2"), C("3"), C("4"), C("5"), C("6"), C("7"), C("8"), C("9"), C("0")},
@@ -41,7 +48,7 @@ static const struct key symbols[ROWS][11] = {
 // « Cancel » à droite, le champ dessous. Rend la zone à garder (avec l'ombre) ; *field et *cancel remplis.
 static struct ui_rect entry_panel(struct ui_rect panel, struct ui_rect *field, struct ui_rect *cancel) {
     struct ui_rect area = {panel.x, panel.y - UI_SHADOW, panel.w + UI_SHADOW, panel.h + UI_SHADOW};
-    int cancel_width = ui_text_width("Cancel", UI_TEXT, 1), right = panel.x + panel.w - UI_PAD;
+    int cancel_width = ui_text_width(tr("Cancel"), UI_TEXT, 1), right = panel.x + panel.w - UI_PAD;
     *cancel = (struct ui_rect){right - cancel_width - UI_GAP, panel.y, cancel_width + UI_GAP + UI_PAD, HEADER};
     *field = (struct ui_rect){panel.x + UI_PAD, panel.y + HEADER, panel.w - 2 * UI_PAD, FIELD_HEIGHT};
     return area;
@@ -49,9 +56,9 @@ static struct ui_rect entry_panel(struct ui_rect panel, struct ui_rect *field, s
 
 static void draw_entry_panel(struct ui_rect panel, const char *prompt) {
     ui_modal_bottom(panel);
-    int cancel_width = ui_text_width("Cancel", UI_TEXT, 1);
+    int cancel_width = ui_text_width(tr("Cancel"), UI_TEXT, 1);
     ui_modal_header(panel, prompt, NULL, cancel_width + UI_GAP);
-    ui_text(panel.x + panel.w - UI_PAD - cancel_width, panel.y + UI_PAD + (UI_TEXT_TITLE - UI_TEXT) / 2, "Cancel",
+    ui_text(panel.x + panel.w - UI_PAD - cancel_width, panel.y + UI_PAD + (UI_TEXT_TITLE - UI_TEXT) / 2, tr("Cancel"),
             UI_TEXT, 1, BLACK);
     struct ui_rect field, cancel;
     entry_panel(panel, &field, &cancel);
@@ -66,7 +73,7 @@ struct keyboard {
 };
 
 static const struct key *key_at(const struct keyboard *k, int row, int index) {
-    const struct key *keys = k->symbols ? symbols[row] : letters[row];
+    const struct key *keys = k->symbols ? symbols[row] : lang_french() ? azerty[row] : qwerty[row];
     return keys[index].label ? &keys[index] : NULL;
 }
 
@@ -104,8 +111,8 @@ static void draw_key(const struct keyboard *k, int row, int index, int pressed) 
         ui_line(cx - 2, cy - 11, cx + 20, cy + 11, 6, cross);
         ui_line(cx - 2, cy + 11, cx + 20, cy - 11, 6, cross);
     } else {
-        char label[8];
-        snprintf(label, sizeof label, "%s", key->label);
+        char label[16];
+        snprintf(label, sizeof label, "%s", key->kind == KEY_SPACE ? tr(key->label) : key->label);
         if (k->shift && key->kind == KEY_CHAR && label[0] >= 'a' && label[0] <= 'z') label[0] -= 32;
         int size = key->kind == KEY_CHAR ? UI_TEXT + 4 : UI_TEXT_SMALL + 4;
         ui_text_center(r, label, size, 1, ink);
@@ -278,7 +285,7 @@ static void draw_pad_key(const struct pad *p, int row, int col, int pressed) {
     snprintf(label, sizeof label, "%d", key);
     ui_fill_round(r, UI_RADIUS, style == UI_PLAIN ? WHITE : BLACK);
     if (style == UI_PLAIN) ui_frame_round(r, UI_RADIUS, UI_STROKE, BLACK);
-    ui_text_center(r, key == PAD_GO ? "Go" : label, UI_TEXT_TITLE, 1, ui_ink(style));
+    ui_text_center(r, key == PAD_GO ? tr("Go") : label, UI_TEXT_TITLE, 1, ui_ink(style));
 }
 
 static void draw_pad_field(const struct pad *p, const char *text) {

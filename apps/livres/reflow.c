@@ -8,6 +8,7 @@
 #include <strings.h>
 #include <unistd.h>
 
+#include "lang.h"
 #include "timing.h"
 #include "ui.h"
 
@@ -562,7 +563,7 @@ int reflow_open(const struct book *b) {
     store_reflow_path(b, "map", map, sizeof map);
     if (!load_map(b, map) || access(epub, R_OK) != 0) {
         if ((!doc_get() || doc_reflowable()) && doc_open(b->path) < 0) return -1;
-        ui_message("Loading…");
+        ui_message(tr("Loading…"));
         int result = convert(b, epub, map);
         ui_message_hide();
         if (result < 0) return -1;

@@ -22,13 +22,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "apps_screen.h"
 #include "backup.h"
 #include "backup_files.h"
 #include "backup_panel.h"
 #include "buttons.h"
 #include "display.h"
 #include "icons.h"
+#include "lang.h"
 #include "paths.h"
 #include "resume.h"
 #include "server.h"
@@ -36,7 +36,10 @@
 #include "status_bar.h"
 #include "status.h"
 #include "stats_panel.h"
-#include "storage.h"
+#include "switches.h"
+#include "sleep_screen.h"
+#include "ssh_screen.h"
+#include "storage_screen.h"
 #include "timing.h"
 #include "ui.h"
 #include "update_row.h"
@@ -131,15 +134,15 @@ static void draw_tile(const struct tile *t, struct ui_rect r, int pressed) {
     if (pressed) ui_fill_round(icon, UI_RADIUS, BLACK);
     t->icon(icon, ink, pressed ? BLACK : WHITE);
     int y = icon.y + icon.h + UI_GAP / 2;
-    ui_text_center((struct ui_rect){r.x, y, r.w, UI_TEXT}, t->label, UI_TEXT, 1, BLACK);
+    ui_text_center((struct ui_rect){r.x, y, r.w, UI_TEXT}, tr(t->label), UI_TEXT, 1, BLACK);
     // Une clé USB branchée : « USB » sur l'icône de Files, en haut à droite.
     if (t->program && !strcmp(t->program, "files") && usb_key_mounted()) {
         struct ui_rect badge = {icon.x + icon.w - 84, icon.y + 4, 84, 44};
         ui_fill_round(badge, 22, ink);
-        ui_text_center((struct ui_rect){badge.x, badge.y + (badge.h - UI_TEXT_SMALL) / 2, badge.w, UI_TEXT_SMALL}, "USB",
+        ui_text_center((struct ui_rect){badge.x, badge.y + (badge.h - UI_TEXT_SMALL) / 2, badge.w, UI_TEXT_SMALL}, tr("USB"),
                        UI_TEXT_SMALL, 1, pressed ? BLACK : WHITE);
     }
-    if (!installed(t)) ui_text_center((struct ui_rect){r.x, y + UI_TEXT + 4, r.w, UI_TEXT_SMALL}, "soon", UI_TEXT_SMALL, 0, BLACK);
+    if (!installed(t)) ui_text_center((struct ui_rect){r.x, y + UI_TEXT + 4, r.w, UI_TEXT_SMALL}, tr("soon"), UI_TEXT_SMALL, 0, BLACK);
 }
 
 static void draw_home(void) {
@@ -160,7 +163,7 @@ static void draw_home(void) {
 
 static void draw_reading(void) {
     ui_clear();
-    ui_title_bar("Reading", NULL);
+    ui_title_bar(tr("Reading"), NULL);
     for (int i = 0; i < reading_count; i++) draw_tile(&reading_shown[i], reading_tile_rect(i), 0);
     stats_panel_draw(READING_TOP + CELL_HEIGHT(READING_ICON) + UI_GAP);
 }
@@ -214,7 +217,7 @@ static int tile_up(const struct tile *tiles, struct ui_rect (*rect)(int), int i,
     if (i < 0) return 0;
     int chosen = e->type != UI_SWIPE && ui_inside(rect(i), e->x, e->y);
     if (!installed(&tiles[i])) {
-        if (chosen) ui_say("Coming soon", 1500);
+        if (chosen) ui_say(tr("Coming soon"), 1500);
         return 0;
     }
     if (!chosen) {
@@ -250,11 +253,11 @@ static void reading_screen(void) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings : le wifi, le réseau, l'adresse IP, le serveur, les apps, la sauvegarde, la version
+// Settings : le wifi, le réseau, la langue, la veille, le serveur, les apps, ce qui est automatique, la sauvegarde, la mémoire, le SSH, la version
 // ---------------------------------------------------------------------------
 
 #define SETTINGS_TOP (UI_BAR_HEIGHT + UI_GAP)
-enum { ROW_WIFI, ROW_NETWORK, ROW_ADDRESS, ROW_SERVER, ROW_APPS, ROW_BACKUP, ROW_VERSION, SETTINGS_ROWS };
+enum { ROW_WIFI, ROW_NETWORK, ROW_LANGUAGE, ROW_SLEEP, ROW_SERVER, ROW_APPS, ROW_AUTOMATIC, ROW_BACKUP, ROW_STORAGE, ROW_SSH, ROW_VERSION, SETTINGS_ROWS };
 
 static struct ui_rect settings_row(int i) {
     return (struct ui_rect){UI_MARGIN, SETTINGS_TOP + i * UI_ROW_SMALL, screen.width - 2 * UI_MARGIN, UI_ROW_SMALL};
@@ -263,8 +266,17 @@ static struct ui_rect settings_row(int i) {
 // L'adresse du serveur, sans « https:// » ni mot de passe.
 static void server_text(char *out, size_t size) {
     char base[400], auth[500];
-    if (server_address(base, sizeof base, auth, sizeof auth) < 0) snprintf(out, size, "Not set");
+    if (server_address(base, sizeof base, auth, sizeof auth) < 0) snprintf(out, size, tr("Not set"));
     else snprintf(out, size, "%s", strstr(base, "://") + 3);
+}
+
+// Le réseau et l'adresse IP : « Home · 192.168.1.20 », "" sans connexion.
+static void network_text(char *out, size_t size) {
+    char name[64], address[64];
+    out[0] = 0;
+    if (wifi_current(name, sizeof name) != 1) return;
+    wifi_address(address, sizeof address);
+    snprintf(out, size, "%.24s%s%s", name, address[0] ? " · " : "", address);
 }
 
 // Une ligne : le nom à gauche, la valeur à droite (ou l'interrupteur), un trait fin dessous. Celles qui ouvrent
@@ -272,27 +284,40 @@ static void server_text(char *out, size_t size) {
 static void draw_setting(int i) {
     struct ui_rect r = settings_row(i);
     ui_fill(r, WHITE);
-    static const char *names[SETTINGS_ROWS] = {"Wi-Fi", "Network", "IP address", "Server", "Apps", "Backup", "Version"};
+    static const char *names[SETTINGS_ROWS] = {"Wi-Fi",  "Network",   "Language", "Sleep",   "Server",
+                                               "Apps",   "Automatic", "Backup",   "Storage", "SSH",    "Version"};
     int middle = r.y + (r.h - UI_TEXT) / 2;
-    ui_text(r.x, middle, names[i], UI_TEXT, 0, BLACK);
+    ui_text(r.x, middle, tr(names[i]), UI_TEXT, 0, BLACK);
     char value[400] = "";
     int on = wifi_enabled();
     if (i == ROW_WIFI) ui_toggle(r, on);
-    if (i == ROW_NETWORK && on && wifi_current(value, sizeof value) != 1) value[0] = 0;
-    if (i == ROW_ADDRESS && on) wifi_address(value, sizeof value);
+    if (i == ROW_NETWORK && on) network_text(value, sizeof value);
+    if (i == ROW_LANGUAGE) snprintf(value, sizeof value, "%s", lang_french() ? "Français" : "English");
     if (i == ROW_SERVER) server_text(value, sizeof value);
-    if (i == ROW_APPS) apps_screen_text(value, sizeof value);
+    if (i == ROW_SLEEP) sleep_screen_text(value, sizeof value);
+    if (i == ROW_APPS) switches_text(SWITCHES_APPS, value, sizeof value);
+    if (i == ROW_AUTOMATIC) switches_text(SWITCHES_AUTOMATIC, value, sizeof value);
+    if (i == ROW_STORAGE) storage_screen_text(value, sizeof value);
+    if (i == ROW_SSH) ssh_screen_text(value, sizeof value);
     if (i == ROW_BACKUP) backup_panel_last(value, sizeof value);
     if (i == ROW_VERSION) version_text(value, sizeof value);
     if (i != ROW_WIFI) {
-        if (!value[0]) snprintf(value, sizeof value, "%s", on ? "Not connected" : "Off");
-        int right = r.x + r.w - (i >= ROW_SERVER ? UI_ICON : 0), room = right - r.x - 260;
+        if (!value[0]) snprintf(value, sizeof value, "%s", on ? tr("Not connected") : tr("Off"));
+        int right = r.x + r.w - (i >= ROW_LANGUAGE ? UI_ICON : 0), room = right - r.x - 260;
         int width = ui_text_width(value, UI_TEXT, 1);
         ui_text_fit(right - (width < room ? width : room), middle, room, value, UI_TEXT, 1, BLACK);
     }
     ui_fill((struct ui_rect){r.x, r.y + r.h - UI_HAIRLINE, r.w, UI_HAIRLINE}, BLACK);
-    if (i >= ROW_SERVER) ui_chevron(r);
-    if (i >= ROW_SERVER || i == ROW_WIFI) ui_pressable_row(r);
+    if (i >= ROW_LANGUAGE) ui_chevron(r);
+    if (i >= ROW_LANGUAGE || i == ROW_WIFI) ui_pressable_row(r);
+}
+
+// La langue : un menu avec les deux. 1 si elle a changé.
+static int choose_language(void) {
+    struct ui_filter menu = {tr("Language"), {"English", "Français"}, lang_french()};
+    if (!ui_filter_menu(&menu, 1)) return 0;
+    lang_set_french(menu.current);
+    return 1;
 }
 
 // L'adresse du serveur (Manga, Books, Audio, Backup, les mises à jour), au clavier, puis un essai.
@@ -300,64 +325,39 @@ static void edit_server(void) {
     char url[400], before[400], error[200];
     server_url(url, sizeof url);
     strcpy(before, url);
-    if (!ui_keyboard("Server address", url, sizeof url) || !url[0]) return;
+    if (!ui_keyboard(tr("Server address"), url, sizeof url) || !url[0]) return;
     if (strcmp(url, before) && server_set_url(url) < 0) {
-        ui_say("Could not save the address", 2000);
+        ui_say(tr("Could not save the address"), 2000);
         return;
     }
     draw_setting(ROW_SERVER);
     ui_show(settings_row(ROW_SERVER));
-    ui_message("Connecting…");
+    ui_message(tr("Connecting…"));
     int ok = server_check(error, sizeof error) == 0;
     ui_message_hide();
-    ui_say(ok ? "The server answers" : error, 2000);
+    ui_say(ok ? tr("The server answers") : error, 2000);
 }
 
-// La mémoire : une barre (la part prise en noir), « 601 MB used · 26.4 GB free », puis ce que prennent les
-// dossiers de lecture, et le reste (le système : .kobo, kobo-os et ses données).
-static void draw_storage(void) {
-    const char *root = !strncmp(path_root(), "/mnt/onboard/", 13) ? "/mnt/onboard" : path_root();
-    long long total = 0, free = 0;
-    if (storage_space(root, &total, &free) < 0 || total <= 0) return;
-    long long used = total - free;
-    int x = UI_MARGIN, w = screen.width - 2 * UI_MARGIN;
-    int y = settings_row(SETTINGS_ROWS - 1).y + UI_ROW_SMALL + 60;
-    ui_text(x, y, "Storage", UI_TEXT, 1, BLACK);
-    y += UI_TEXT + 28;
-    ui_gauge(x, y, w, (double)used / total);
-    y += UI_GAUGE_HEIGHT + 20;
-    char a[32], b[32], text[96];
-    storage_text(used, a, sizeof a);
-    storage_text(free, b, sizeof b);
-    snprintf(text, sizeof text, "%s used · %s free", a, b);
-    ui_text(x, y, text, UI_TEXT_SMALL, 0, BLACK);
-    y += UI_TEXT_SMALL + 30;
-    static const char *folders[] = {"Books", "Mangas", "Audiobooks"};
-    long long counted = 0;
-    for (int i = 0; i <= 3; i++, y += UI_ROW_SMALL) {
-        long long size;
-        if (i < 3) {
-            char path[600];
-            snprintf(path, sizeof path, "%s/%s", root, folders[i]);
-            size = storage_folder_size(path);
-            counted += size;
-        } else {
-            size = used > counted ? used - counted : 0;
-        }
-        struct ui_rect r = {x, y, w, UI_ROW_SMALL};
-        int middle = r.y + (r.h - UI_TEXT) / 2;
-        ui_text(r.x, middle, i < 3 ? folders[i] : "System and other", UI_TEXT, 0, BLACK);
-        storage_text(size, a, sizeof a);
-        ui_text(r.x + r.w - ui_text_width(a, UI_TEXT, 1), middle, a, UI_TEXT, 1, BLACK);
-        ui_fill((struct ui_rect){r.x, r.y + r.h - UI_HAIRLINE, r.w, UI_HAIRLINE}, BLACK);
+// Les lignes qui ouvrent un écran : celle sous (x, y), 0 sinon. open_page l'ouvre, et rend 1 si on repart à l'accueil.
+static int page_at(int x, int y) {
+    static const int pages[] = {ROW_SLEEP, ROW_APPS, ROW_AUTOMATIC, ROW_STORAGE, ROW_SSH};
+    for (int i = 0; i < 5; i++) {
+        if (ui_inside(settings_row(pages[i]), x, y)) return pages[i];
     }
+    return 0;
+}
+
+static int open_page(int row) {
+    if (row == ROW_SLEEP) return sleep_screen();
+    if (row == ROW_STORAGE) return storage_screen();
+    if (row == ROW_SSH) return ssh_screen();
+    return switches_screen(row == ROW_APPS ? SWITCHES_APPS : SWITCHES_AUTOMATIC);
 }
 
 static void draw_settings(void) {
     ui_clear();
-    ui_title_bar("Settings", NULL);
+    ui_title_bar(tr("Settings"), NULL);
     for (int i = 0; i < SETTINGS_ROWS; i++) draw_setting(i);
-    draw_storage();
 }
 
 // Revient à l'accueil avec la flèche (ou le bouton de page arrière). Le réseau et l'adresse arrivent quelques
@@ -387,9 +387,15 @@ static void settings_screen(void) {
         }
         if (type != UI_TAP) continue;
         if (ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
+        if (ui_inside(settings_row(ROW_LANGUAGE), e.x, e.y) && choose_language()) {
+            draw_settings();
+            ui_show((struct ui_rect){0, 0, screen.width, screen.height});
+            continue;
+        }
         if (ui_inside(settings_row(ROW_SERVER), e.x, e.y)) edit_server();
-        if (ui_inside(settings_row(ROW_APPS), e.x, e.y)) {
-            if (apps_screen()) return; // la maison
+        int page = page_at(e.x, e.y);
+        if (page) {
+            if (open_page(page)) return; // la maison
             draw_settings();
             ui_show((struct ui_rect){0, 0, screen.width, screen.height});
             continue;

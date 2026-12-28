@@ -160,6 +160,12 @@ install-boot)
     rm -f "$rcs"
     ;;
 uninstall-boot)
+    # Kobo compte les démarrages sans Nickel et propose une remise à zéro au bout de quelques-uns ; seul Nickel remet
+    # le compte à 0. Le rcS d'origine montre cet écran (le nôtre, non) : on ne le remet que si Nickel tourne.
+    ssh "$HOST" "pidof nickel > /dev/null" || {
+        echo "start Kobo's interface first (tools/kobo nickel), wait for its home screen, then try again" >&2
+        exit 1
+    }
     ssh "$HOST" "[ -s /etc/init.d/rcS.orig ] && cp -p /etc/init.d/rcS.orig /etc/init.d/rcS && sync && echo 'rcS d origine remis'"
     ;;
 nickel)

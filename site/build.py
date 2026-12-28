@@ -6,20 +6,26 @@ Dans les pages : {{icon:books}} met src/icons/books.svg.
 Le Markdown compris : titres, paragraphes, listes, tableaux, ```code```, > note, images (![texte](nom) :
 static/shots/nom.png, plusieurs à la suite : côte à côte), **gras**, `code`, [liens](…).
 L'ordre du menu : le nombre au début du nom des fichiers.
+Une page pour chaque ordinateur (install) : « :::tabs » met les onglets, « :::mac linux » réserve la suite à ceux-là.
 """
 import html
+import json
 import os
 import re
 import shutil
 import struct
+import zipfile
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
 PUBLIC = SITE / "public"
 
 
-# Où sont les programmes à télécharger ; un essai donne une autre adresse.
-DOWNLOAD = os.environ.get("INKCAT_DOWNLOAD", "https://github.com/flozero/inkcat/releases/latest/download")
+# Les versions que propose /install/ (tools/release package). Elles sont copiées dans le site : GitHub ne laisse pas une
+# autre page lire ses téléchargements.
+RELEASES = SITE.parent / "build/package"
+# L'app, en secours (tools/release installer) : pour les autres navigateurs, et là où Chromium refuse les clés USB.
+APPS = SITE.parent / "build/installer"
 
 
 def source(name):
@@ -89,12 +95,37 @@ def markdown(text):
     return "\n".join(out)
 
 
+# Les onglets : une adresse chacun, pour les liens et sans code dans la page. Le premier est la page elle-même.
+SYSTEMS = {"windows": "Windows", "mac": "Mac", "linux": "Linux"}
+
+
+def variants(url, body):
+    """[(adresse, nom de l'ordinateur, texte)] : une seule fois la page, ou une par ordinateur."""
+    if ":::tabs" not in body:
+        return [(url, "", markdown(body))]
+    first, *parts = re.split(r"^:::(.+)\n", body, flags=re.M)
+    found = []
+    for system, name in SYSTEMS.items():
+        texts = [first]
+        for who, text in zip(parts[::2], parts[1::2]):
+            if who == "tabs" or system in who.split():
+                texts.append(text)
+        links = "".join(f'<a href="{system_url(url, s)}"{" aria-current=page" if s == system else ""}>{n}</a>' for s, n in SYSTEMS.items())
+        tabs = f'<nav class="tabs" aria-label="Your computer">{links}</nav>'
+        found.append((system_url(url, system), name, tabs + "\n" + markdown("".join(texts))))
+    return found
+
+
+def system_url(url, system):
+    return url if system == next(iter(SYSTEMS)) else f"{url}{system}/"
+
+
 def read_docs():
     pages = []
     for path in sorted((SITE / "docs").glob("*.md")):
         head, body = path.read_text().split("\n\n", 1)
         title, description = head.removeprefix("# ").split("\n", 1)
-        pages.append({"url": f"/docs/{path.stem.split('-', 1)[1]}/", "title": title, "description": description, "body": markdown(body)})
+        pages.append({"url": f"/docs/{path.stem.split('-', 1)[1]}/", "title": title, "description": description, "body": body})
     return pages
 
 
@@ -118,7 +149,28 @@ def page(title, description, body, kind):
     out = source("layout.html")
     for name, value in {"title": html.escape(title), "description": html.escape(description), "kind": kind, "body": body}.items():
         out = out.replace("{{%s}}" % name, value)
-    return icons(out.replace("{{download}}", DOWNLOAD))
+    return icons(out)
+
+
+def public_key():
+    """La clé qui vérifie les versions, celle de la liseuse (apps/update/key.h) ; un essai donne la sienne."""
+    lines = re.findall(r'"([A-Za-z0-9+/=]+)\\n"', (SITE.parent / "apps/update/key.h").read_text())
+    return os.environ.get("INSTALLER_KEY") or "".join(lines)
+
+
+def releases():
+    found = []
+    folder = PUBLIC / "releases"
+    folder.mkdir()
+    for path in sorted(RELEASES.glob("inkcat-*.zip"), reverse=True): # la plus récente d'abord : la date est dans le nom
+        shutil.copy(path, folder)
+        shutil.copy(f"{path}.sig", folder)
+        with zipfile.ZipFile(path) as package:
+            info = json.loads(package.read("info.json"))
+        found.append({"version": info["version"], "notes": info["notes"], "file": path.name, "size": path.stat().st_size})
+    (folder / "list.json").write_text(json.dumps(found, ensure_ascii=False))
+    for path in APPS.glob("inkcat-installer-*"):
+        shutil.copy(path, folder)
 
 
 def main():
@@ -127,16 +179,23 @@ def main():
     write("/", page("Inkcat, an interface for the Kobo Libra Colour", "A free interface for the Kobo Libra Colour, in place of Kobo's own: "
                     "books, manga, audiobooks, drawing and games.", source("index.html"), "home"))
     write("/404.html", page("Page not found, Inkcat", "This page does not exist.", source("404.html"), "home"))
+    write("/install/", page("Install Inkcat", "Install Inkcat on a Kobo Libra Colour, from this page.", source("install.html"), "home"))
+    write("/support/", page("Support Inkcat", "The goals of Inkcat: more Kobo readers, then another brand.", source("support.html"), "home"))
+    script = PUBLIC / "install/package.js"
+    script.write_text(script.read_text().replace("{{key}}", public_key()))
+    releases()
     pages = read_docs()
     for i, doc in enumerate(pages):
         menu = "".join(f'<li><a href="{p["url"]}"{" aria-current=page" if p is doc else ""}>{html.escape(p["title"])}</a></li>' for p in pages)
-        body = source("doc.html")
-        for name, value in {"menu": menu, "heading": html.escape(doc["title"]), "lead": html.escape(doc["description"]),
-                            "content": doc["body"], "pager": pager(pages, i)}.items():
-            body = body.replace("{{%s}}" % name, value)
-        write(doc["url"], page(f'{doc["title"]}, Inkcat', doc["description"], body, "docs"))
+        for url, system, content in variants(doc["url"], doc["body"]):
+            body = source("doc.html")
+            for name, value in {"menu": menu, "heading": html.escape(doc["title"]), "lead": html.escape(doc["description"]),
+                                "content": content, "pager": pager(pages, i)}.items():
+                body = body.replace("{{%s}}" % name, value)
+            title = f'{doc["title"]} on {system}' if system else doc["title"]
+            write(url, page(f"{title}, Inkcat", doc["description"], body, "docs"))
     write("/docs/", (PUBLIC / pages[0]["url"].strip("/") / "index.html").read_text())
-    print(f"public/ : {len(pages) + 2} pages")
+    print(f"public/ : {len(list(PUBLIC.rglob('*.html')))} pages")
 
 
 main()

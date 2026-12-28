@@ -7,14 +7,19 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "alarm.h"
 #include "buttons.h"
 #include "countdown.h"
 #include "display.h"
 #include "download_status.h"
+#include "draw.h"
+#include "events.h"
 #include "image.h"
+#include "lang.h"
 #include "paths.h"
 #include "power.h"
 #include "settings.h"
+#include "sleep_image.h"
 #include "status.h"
 #include "status_bar.h"
 #include "stopwatch.h"
@@ -38,15 +43,25 @@ static const struct sleep_widget *widget; // la veille éveillée (lib/sleep.h),
 static int awake;      // la veille éveillée est à l'écran
 static int awake_wake; // le bouton de marche pendant la veille éveillée : réveil
 
-// Le délai, en millisecondes (-1 : jamais) : SLEEP_AFTER, sinon le réglage, lu une fois.
-static long delay_ms(void) {
-    static long delay = -2;
-    if (delay != -2) return delay;
-    long seconds = SLEEP_AFTER_S;
+// Le délai, en millisecondes (-1 : jamais) : SLEEP_AFTER, sinon le réglage, lu une fois (sleep_set_after le change).
+static long delay = -2; // -2 : pas encore lu
+
+int sleep_after(void) {
     cJSON *json = settings_read();
     cJSON *value = cJSON_GetObjectItem(json, "sleep_after");
-    if (cJSON_IsNumber(value)) seconds = (long)value->valuedouble;
+    int seconds = cJSON_IsNumber(value) ? (int)value->valuedouble : SLEEP_AFTER_S;
     cJSON_Delete(json);
+    return seconds;
+}
+
+void sleep_set_after(int seconds) {
+    settings_set_number("sleep_after", seconds);
+    delay = -2;
+}
+
+static long delay_ms(void) {
+    if (delay != -2) return delay;
+    long seconds = sleep_after();
     const char *env = getenv("SLEEP_AFTER");
     if (env && *env) seconds = atol(env);
     delay = seconds > 0 ? seconds * 1000 : -1;
@@ -75,7 +90,7 @@ static void draw_cat(void); // plus bas, avec l'écran de veille
 static void draw_off(void) {
     struct ui_rect all = {0, 0, screen.width, screen.height};
     ui_fill(all, WHITE);
-    const char *text = "Off";
+    const char *text = tr("power|Off");
     int size = CLOCK_SIZE / 2;
     ui_text((screen.width - ui_text_width(text, size, 1)) / 2, 320, text, size, 1, BLACK);
     draw_cat();
@@ -93,8 +108,8 @@ static void power_menu(void) {
     display_wait();
     uint32_t *under = ui_save(area);
     ui_modal(box);
-    ui_modal_header(box, "Power", NULL, 0);
-    const char *labels[3] = {"Cancel", "Restart", "Power off"};
+    ui_modal_header(box, tr("Power"), NULL, 0);
+    const char *labels[3] = {tr("Cancel"), tr("Restart"), tr("Power off")};
     struct ui_rect buttons[3];
     int width = (box.w - 2 * pad - 2 * UI_GAP) / 3, top = box.y + box.h - pad - UI_BUTTON_HEIGHT;
     for (int i = 0; i < 3; i++) {
@@ -126,7 +141,7 @@ static void power_menu(void) {
     free(under);
     power_log("power menu: %s", answer == 1 ? "restart" : "power off");
     if (answer == 1) {
-        ui_message("Restarting…");
+        ui_message(tr("Restarting…"));
         display_wait();
     } else {
         draw_off();
@@ -176,8 +191,22 @@ int sleep_check(void) {
 // L'écran de veille
 // ---------------------------------------------------------------------------
 
-static struct ui_rect clock_rect(void) {
-    return (struct ui_rect){0, 200, screen.width, 480}; // l'heure et la date dessous
+// Sur une image choisie (lib/sleep_image.h) : tout l'écran, et un cadre blanc en bas avec l'heure, la date et les lignes.
+// Sinon : l'heure en haut, la météo, le chat, puis les lignes.
+static int framed;    // une image est à l'écran
+static int lines;     // les lignes montrées quand la veille a commencé (le cadre ne bouge plus)
+#define FRAMED_CLOCK 180
+#define LINE_HEIGHT (UI_TEXT_TITLE + UI_GAP / 2)
+
+static struct ui_rect frame_rect(void) {
+    int height = UI_PAD / 2 + FRAMED_CLOCK + UI_TEXT_TITLE + UI_PAD + lines * LINE_HEIGHT;
+    return (struct ui_rect){UI_MARGIN, screen.height - UI_MARGIN - height, screen.width - 2 * UI_MARGIN, height};
+}
+
+static struct ui_rect clock_rect(void) { // l'heure et la date dessous
+    if (!framed) return (struct ui_rect){0, 200, screen.width, 480};
+    struct ui_rect r = frame_rect();
+    return (struct ui_rect){r.x + UI_PAD, r.y + UI_PAD / 2, r.w - 2 * UI_PAD, FRAMED_CLOCK + UI_TEXT_TITLE + 8};
 }
 
 // L'heure en grand et la date ; rend l'heure dessinée (pour ne redessiner qu'au changement).
@@ -186,8 +215,9 @@ static void draw_clock(char *clock, int size) {
     status_date(date, sizeof date, clock, size);
     struct ui_rect r = clock_rect();
     ui_fill(r, WHITE);
-    ui_text_center((struct ui_rect){r.x, r.y, r.w, CLOCK_SIZE + 40}, clock, CLOCK_SIZE, 1, BLACK);
-    ui_text_center((struct ui_rect){r.x, r.y + CLOCK_SIZE + 60, r.w, UI_TEXT_TITLE}, date, UI_TEXT_TITLE, 0, BLACK);
+    int big = framed ? FRAMED_CLOCK : CLOCK_SIZE, gap = framed ? 0 : 40;
+    ui_text_center((struct ui_rect){r.x, r.y, r.w, big + gap}, clock, big, 1, BLACK);
+    ui_text_center((struct ui_rect){r.x, r.y + big + (framed ? 0 : 60), r.w, UI_TEXT_TITLE}, date, UI_TEXT_TITLE, 0, BLACK);
 }
 
 // Le chat (images/sleep-cat.png, un pixel par point), agrandi d'un nombre entier : chaque point reste net.
@@ -222,34 +252,70 @@ static void draw_weather(void) {
     if (have) weather_draw_line((struct ui_rect){UI_MARGIN, 716, screen.width - 2 * UI_MARGIN, 96}, &p, &f);
 }
 
-// La minuterie et le chrono en marche, une ligne chacun, sous le chat (ou sous le widget).
-static struct ui_rect running_rect(void) {
-    return (struct ui_rect){UI_MARGIN, 1472, screen.width - 2 * UI_MARGIN, 2 * UI_TEXT_TITLE + UI_GAP / 2};
+// Le prochain événement (aujourd'hui ou demain), la minuterie et le chrono en marche : une ligne chacun, sous le chat (ou
+// sous le widget, ou dans le cadre).
+#define LINES 3
+static struct ui_rect lines_rect(void) {
+    if (!framed) return (struct ui_rect){UI_MARGIN, 1472, screen.width - 2 * UI_MARGIN, LINES * LINE_HEIGHT};
+    struct ui_rect clock = clock_rect();
+    return (struct ui_rect){clock.x, clock.y + clock.h + UI_GAP / 2, clock.w, lines * LINE_HEIGHT};
 }
 
-// Rend 1 si l'un des deux est en marche.
-static int draw_running(void) {
-    struct ui_rect r = running_rect(), line = {r.x, r.y, r.w, UI_TEXT_TITLE};
+static int read_lines(char text[LINES][160]) {
+    int n = 0;
+    char part[96];
+    const struct event *event = app_hidden("calendar") ? NULL : events_next(2);
+    if (event) {
+        event_when(event, part, sizeof part);
+        snprintf(text[n++], 160, "%s · %s", part, event->title);
+    }
     long left = countdown_left_ms();
-    struct stopwatch s;
-    stopwatch_read(&s);
-    ui_fill(r, WHITE);
-    char duration[32], text[64];
     if (left > 0) {
         time_t end = time(NULL) + left / 1000;
         struct tm t;
         localtime_r(&end, &t);
-        minutes_text(duration, sizeof duration, (left + 59999) / 60000);
-        snprintf(text, sizeof text, "Timer: %s left, ends at %02d:%02d", duration, t.tm_hour, t.tm_min);
-        ui_text_center(line, text, UI_TEXT, 1, BLACK);
-        line.y += UI_TEXT_TITLE + UI_GAP / 2;
+        minutes_text(part, sizeof part, (left + 59999) / 60000);
+        snprintf(text[n++], 160, tr("Timer: %s left, ends at %02d:%02d"), part, t.tm_hour, t.tm_min);
     }
+    struct stopwatch s;
+    stopwatch_read(&s);
     if (s.start) {
-        minutes_text(duration, sizeof duration, (long)(stopwatch_ms(&s) / 60000));
-        snprintf(text, sizeof text, "Stopwatch: %s", duration);
-        ui_text_center(line, text, UI_TEXT, 1, BLACK);
+        minutes_text(part, sizeof part, (long)(stopwatch_ms(&s) / 60000));
+        snprintf(text[n++], 160, tr("Stopwatch: %s"), part);
     }
-    return left > 0 || s.start;
+    return n;
+}
+
+// Rend 1 s'il y a quelque chose à afficher : des lignes, ou celles d'avant, effacées.
+static int draw_lines(void) {
+    static int before;
+    char text[LINES][160];
+    int n = read_lines(text), change = n || before;
+    struct ui_rect r = lines_rect();
+    if (framed && n > lines) n = lines;
+    ui_fill(r, WHITE);
+    for (int i = 0; i < n; i++) {
+        int width = ui_text_width(text[i], UI_TEXT, 1);
+        if (width > r.w) width = r.w;
+        ui_text_fit(r.x + (r.w - width) / 2, r.y + i * LINE_HEIGHT + (UI_TEXT_TITLE - UI_TEXT) / 2, r.w, text[i], UI_TEXT, 1, BLACK);
+    }
+    before = n;
+    return change;
+}
+
+// L'image choisie, sur tout l'écran, et son cadre blanc. 0 si c'est le chat, ou si elle ne se lit pas.
+static int draw_picture(void) {
+    char path[900], text[LINES][160];
+    int w, h;
+    uint8_t *rgb = sleep_image_path(path, sizeof path) ? image_load(path, &w, &h) : NULL;
+    if (!rgb) return 0;
+    draw_image((struct ui_rect){0, 0, screen.width, screen.height}, rgb, w, h, DRAW_FILL);
+    image_free(rgb);
+    display_prepare(0, 0, screen.width, screen.height); // la couleur, ou les gris, selon l'affichage
+    lines = read_lines(text);
+    ui_fill_round(frame_rect(), UI_RADIUS, WHITE);
+    ui_frame_round(frame_rect(), UI_RADIUS, UI_STROKE, BLACK);
+    return 1;
 }
 
 const struct sleep_widget *sleep_set_widget(const struct sleep_widget *w) {
@@ -279,7 +345,7 @@ static int awake_sleep(const char *why) {
     draw_clock(clock, sizeof clock);
     draw_weather();
     widget->draw(WIDGET_RECT);
-    draw_running();
+    draw_lines();
     ui_show(all);
     awake = 1, awake_wake = 0;
     long silent_since = 0;
@@ -287,7 +353,7 @@ static int awake_sleep(const char *why) {
     while (!awake_wake) {
         struct ui_event e;
         int type = ui_wait(&e, 500);
-        if (awake_wake || countdown_left_ms() == 0) break; // la minuterie : sa fenêtre s'ouvre sur l'écran de l'app
+        if (awake_wake || alarm_left_ms() == 0) break; // la minuterie ou un rappel : sa fenêtre s'ouvre sur l'écran de l'app
         if (widget->tick) widget->tick();
         if (type == UI_TAP && ui_inside(WIDGET_RECT, e.x, e.y)) {
             widget->tap(e.x, e.y);
@@ -301,7 +367,7 @@ static int awake_sleep(const char *why) {
             widget->draw(WIDGET_RECT);
             ui_show(clock_rect());
             ui_show(WIDGET_RECT);
-            if (draw_running()) ui_show(running_rect());
+            if (draw_lines()) ui_show(lines_rect());
         }
         if (widget->active()) silent_since = 0;
         else if (!silent_since) silent_since = now_ms();
@@ -335,18 +401,21 @@ void sleep_now(const char *why) {
 
     ui_fill(all, WHITE); // pas ui_clear : la barre d'état de l'app reste à elle
     char clock[16];
+    framed = draw_picture();
     draw_clock(clock, sizeof clock);
-    draw_weather();
-    draw_cat();
-    draw_running();
+    if (!framed) {
+        draw_weather();
+        draw_cat();
+    }
+    draw_lines();
     display_rest(ui_pressed); // la charge se vide ici, quand on ne lit plus
     display_wait();
     power_log("sleep screen shown");
     power_sleep_begin();
 
     for (;;) {
-        if (countdown_left_ms() == 0) { // sa fenêtre s'ouvre au retour (ui_wait)
-            power_log("woken by the timer");
+        if (alarm_left_ms() == 0) { // sa fenêtre s'ouvre au retour (ui_wait)
+            power_log("woken by an alarm");
             break;
         }
         int woken = power_wait();
@@ -363,13 +432,14 @@ void sleep_now(const char *why) {
         if (strcmp(now, clock)) { // une nouvelle minute : l'heure seule, sans flash
             draw_clock(clock, sizeof clock);
             ui_show(clock_rect());
-            if (draw_running()) ui_show(running_rect());
+            if (draw_lines()) ui_show(lines_rect());
             display_wait();
             power_log("clock %s", clock);
         }
     }
 
     power_sleep_end();
+    framed = 0;
     if (before) ui_restore(all, before);
     free(before);
     if (widget && widget->woke) widget->woke(); // l'app redessine (le son a pu s'arrêter : la puce coupée)

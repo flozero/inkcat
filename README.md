@@ -1,6 +1,6 @@
 # Inkcat
 
-An operating system interface for the **Kobo Libra Colour**, written in C. It replaces Nickel, Kobo's own interface, and
+An interface for the **Kobo Libra Colour**, written in C. It replaces Nickel, Kobo's own interface, and
 draws straight to the screen.
 
 > **Read this first.** It changes the startup script of your reader, as root. If something goes wrong, the reader may not
@@ -18,7 +18,7 @@ draws straight to the screen.
 | **Drawing** | notebooks for the pen |
 | **Games** | seven games for two |
 | **Files** | the reader's files, WebDAV drives (Nextcloud, NAS), files sent from a phone |
-| **Weather**, **Calendar**, **Timer** | |
+| **Weather**, **Calendar**, **Timer** | events with reminders, on the home and sleep screens |
 
 The **Best** display mode drives every dot of the colour screen with its own sequences, learned with a camera
 ([tools/ink](tools/ink)): sixteen greys in one pass, no flash between pages.
@@ -35,10 +35,11 @@ With [kobo-emulator](https://github.com/flozero/kobo-emulator) cloned next to th
 
 ## Install
 
-Download the installer for Windows, Mac or Linux from the [releases](https://github.com/flozero/inkcat/releases), open it and
-plug in the reader. It also changes the version, brings Kobo's interface back, or removes Inkcat.
+Plug in the reader and open the [installer](https://inkcat.app/install/) in Chrome or Edge: it is a web page, with nothing
+to download. There is [an app](https://inkcat.app/docs/install/#with-the-app) for the other browsers. It also changes the version, brings Kobo's interface
+back, or removes Inkcat.
 
-By hand, from the code ([guide](https://inkcat.app/docs/install/#by-hand-without-the-installer)), you need Linux, [zig](https://ziglang.org) 0.16, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
+By hand, from the code ([guide](https://inkcat.app/docs/install/linux/#by-hand-without-the-installer)), you need Linux, [zig](https://ziglang.org) 0.16, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
 
 ```sh
 tools/kobo install-boot     # build, copy, and start on Inkcat from now on

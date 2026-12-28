@@ -7,6 +7,7 @@
 #include <strings.h>
 
 #include "bluetooth.h"
+#include "lang.h"
 #include "panels.h"
 #include "status_bar.h"
 #include "timing.h"
@@ -72,15 +73,15 @@ static int reconnecting; // Reconnect touché : « Reconnecting… » jusqu'à l
 static void draw_popup(struct ui_rect popup, const char *connected) {
     int on = bt_enabled();
     ui_modal(popup);
-    ui_modal_header(popup, "Bluetooth", NULL, UI_TOUCH);
+    ui_modal_header(popup, tr("Bluetooth"), NULL, UI_TOUCH);
     struct ui_rect toggle = toggle_rect(popup);
     ui_toggle((struct ui_rect){toggle.x, popup.y + PAD, toggle.w, UI_TEXT_TITLE}, on);
     ui_pressable_as(toggle, (struct ui_rect){toggle.x, popup.y + PAD - 4, toggle.w, 56}, 28);
     struct ui_rect row = {popup.x + PAD, popup.y + PAD + HEADER, popup.w - 2 * PAD, DEVICE_ROW};
     if (on && connected[0]) reconnecting = 0, draw_device(row, connected, NULL, 1, 0, 0);
-    else draw_device(row, !on ? "Off" : reconnecting ? "Reconnecting…" : "Not connected", NULL, 0, 0, 0);
-    ui_button(reconnect_rect(popup), "Reconnect", on ? UI_PLAIN : UI_DISABLED);
-    ui_button(devices_rect(popup), "Devices", on ? UI_PLAIN : UI_DISABLED);
+    else draw_device(row, !on ? tr("Off") : reconnecting ? tr("Reconnecting…") : tr("Not connected"), NULL, 0, 0, 0);
+    ui_button(reconnect_rect(popup), tr("Reconnect"), on ? UI_PLAIN : UI_DISABLED);
+    ui_button(devices_rect(popup), tr("Devices"), on ? UI_PLAIN : UI_DISABLED);
 }
 
 int bt_popup(int top) {
@@ -161,14 +162,14 @@ static int rows_shown(void) {
 
 static void draw_row(int i, int pressed) {
     const struct bt_device *d = &devices[page * ROWS_PER_PAGE + i];
-    const char *detail = d->connected ? "Connected" : d->paired ? "Paired · hold to forget" : d->audio ? "Audio" : "";
+    const char *detail = d->connected ? tr("Connected") : d->paired ? tr("Paired · hold to forget") : d->audio ? tr("Audio") : "";
     draw_device(row_rect(i), d->name, detail, d->connected, i > 0, pressed);
 }
 
 static void draw_page(void) {
-    ui_title_bar("Bluetooth", NULL);
+    ui_title_bar(tr("Bluetooth"), NULL);
     if (searching) {
-        const char *text = "Searching…";
+        const char *text = tr("Searching…");
         ui_text(screen.width - UI_MARGIN - ui_text_width(text, UI_TEXT_SMALL, 0),
                 UI_STATUS_HEIGHT + (UI_TITLE_HEIGHT - UI_TEXT_SMALL) / 2, text, UI_TEXT_SMALL, 0, BLACK);
     }
@@ -176,7 +177,7 @@ static void draw_page(void) {
     for (int i = 0; i < rows_shown(); i++) draw_row(i, 0);
     if (count == 0 && !searching) {
         struct ui_rect r = row_rect(0);
-        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, "No device found", UI_TEXT, 0, BLACK);
+        ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, tr("No device found"), UI_TEXT, 0, BLACK);
     }
     ui_pager(page, pages(), 0);
 }
@@ -247,8 +248,8 @@ void bt_page(void) {
             struct bt_device d = devices[page * ROWS_PER_PAGE + pressed];
             pressed = -1;
             char question[120];
-            snprintf(question, sizeof question, "Forget %s?", d.name);
-            if (d.paired && ui_confirm(question, "Forget", "Cancel")) bt_forget(d.address);
+            snprintf(question, sizeof question, tr("Forget %s?"), d.name);
+            if (d.paired && ui_confirm(question, tr("Forget"), tr("Cancel"))) bt_forget(d.address);
             refresh();
             continue;
         }
@@ -258,12 +259,12 @@ void bt_page(void) {
         if (chosen >= 0) {
             struct bt_device d = devices[page * ROWS_PER_PAGE + chosen];
             if (type == UI_TAP && ui_inside(row_rect(chosen), e.x, e.y)) {
-                ui_message(d.connected ? "Disconnecting…" : "Connecting…");
+                ui_message(d.connected ? tr("Disconnecting…") : tr("Connecting…"));
                 int ok = 1;
                 if (d.connected) bt_disconnect(d.address);
                 else ok = bt_connect(d.address) == 0;
                 ui_message_hide();
-                if (!ok) ui_say("Cannot connect", 1500);
+                if (!ok) ui_say(tr("Cannot connect"), 1500);
                 status_bar_redraw();
                 refresh();
             } else {

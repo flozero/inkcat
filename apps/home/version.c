@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "json_file.h"
+#include "lang.h"
 #include "paths.h"
 #include "settings.h"
 #include "timing.h"
@@ -83,7 +84,7 @@ void version_started(void) {
     if (!update_has("undone")) return;
     char path[600];
     unlink(update_path(path, sizeof path, "undone"));
-    ui_say("The update did not work: back to the previous version", 5000);
+    ui_say(tr("The update did not work: back to the previous version"), 5000);
 }
 
 // ---------------------------------------------------------------------------
@@ -92,7 +93,7 @@ void version_started(void) {
 
 static const char *state_text(void) {
     static const char *texts[] = {"Up to date", "Update available", "Ready to install"};
-    return texts[update_state()];
+    return tr(texts[update_state()]);
 }
 
 void version_text(char *out, size_t size) {
@@ -137,7 +138,7 @@ static void refresh(struct window *w, int asked) {
     w->state = update_state();
     w->busy = update_busy();
     if (w->busy || asked) update_status(w->status, sizeof w->status);
-    else if (update_is_dev(w->current) && w->state == UPDATE_NONE) strcpy(w->status, "Development build, not updated by itself");
+    else if (update_is_dev(w->current) && w->state == UPDATE_NONE) strcpy(w->status, tr("Development build, not updated by itself"));
     else snprintf(w->status, sizeof w->status, "%s", state_text());
 }
 
@@ -148,7 +149,7 @@ static void draw_notes(const struct window *w) {
     if (version[0]) {
         char title[UPDATE_VERSION_SIZE + 16], date[UPDATE_VERSION_SIZE];
         update_short(version, date, sizeof date);
-        snprintf(title, sizeof title, "%s%s", w->state == UPDATE_NONE ? "In " : "New: ", date);
+        snprintf(title, sizeof title, "%s%s", w->state == UPDATE_NONE ? tr("In ") : tr("New: "), date);
         struct ui_rect r = w->notes;
         ui_text_fit(r.x, r.y, r.w, title, UI_TEXT, 1, BLACK);
         r.y += UI_TEXT + UI_GAP / 2, r.h -= UI_TEXT + UI_GAP / 2;
@@ -160,11 +161,11 @@ static void draw_notes(const struct window *w) {
 static void draw(const struct window *w) {
     ui_modal(w->box);
     char title[UPDATE_VERSION_SIZE + 16];
-    snprintf(title, sizeof title, "Version %s", w->current);
-    ui_modal_header(w->box, w->kind == VERSION_OFFER ? "Update available" : title, w->status, 0);
+    snprintf(title, sizeof title, tr("Version %s"), w->current);
+    ui_modal_header(w->box, w->kind == VERSION_OFFER ? tr("Update available") : title, w->status, 0);
     draw_notes(w);
     if (w->kind == VERSION_OFFER) {
-        ui_button(w->left, "Later", UI_PLAIN);
+        ui_button(w->left, tr("Later"), UI_PLAIN);
     } else if (w->previous[0]) {
         char date[UPDATE_VERSION_SIZE], label[UPDATE_VERSION_SIZE + 16];
         update_short(w->previous, date, sizeof date);
@@ -172,7 +173,7 @@ static void draw(const struct window *w) {
         snprintf(label, sizeof label, "%s %s", strcmp(w->previous, w->current) < 0 ? "Go back to" : "Switch to", date);
         ui_button(w->left, label, w->busy ? UI_DISABLED : UI_PLAIN);
     }
-    ui_button(w->action, w->state == UPDATE_READY ? "Install" : "Check now", w->busy ? UI_DISABLED : UI_FILLED);
+    ui_button(w->action, w->state == UPDATE_READY ? tr("Install") : tr("Check now"), w->busy ? UI_DISABLED : UI_FILLED);
 }
 
 // bin/update a laissé sa demande à boot.sh : l'accueil se ferme et start.sh redémarre la liseuse.
@@ -189,8 +190,8 @@ static void restart_with(const char *command, const char *message) {
 static void go_back(const struct window *w) {
     char date[UPDATE_VERSION_SIZE], question[100];
     update_short(w->previous, date, sizeof date);
-    snprintf(question, sizeof question, "Restart with %s?", date);
-    if (ui_confirm(question, "Restart", "Cancel")) restart_with("rollback", "Restarting…");
+    snprintf(question, sizeof question, tr("Restart with %s?"), date);
+    if (ui_confirm(question, tr("Restart"), tr("Cancel"))) restart_with("rollback", tr("Restarting…"));
 }
 
 void version_window(int kind) {
@@ -211,7 +212,7 @@ void version_window(int kind) {
             if (w.busy) continue;
             if (left && w.previous[0]) go_back(&w);
             if (ui_inside(w.action, e.x, e.y)) {
-                if (w.state == UPDATE_READY) restart_with("install", "Installing, then restarting…");
+                if (w.state == UPDATE_READY) restart_with("install", tr("Installing, then restarting…"));
                 else start_check(update_is_dev(w.current)), asked = 1;
             }
         } else if (type != UI_TIMEOUT) {
