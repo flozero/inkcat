@@ -17,7 +17,7 @@ draws straight to the screen.
 | **Audio** | audiobooks over Bluetooth, sleep timer |
 | **Drawing** | notebooks for the pen |
 | **Games** | seven games for two |
-| **Files** | the reader's files, WebDAV drives (Nextcloud, NAS), files sent from a phone |
+| **Files** | the reader's files, Google Drive, WebDAV drives (Nextcloud, NAS), files sent from a phone |
 | **Weather**, **Calendar**, **Timer** | events with reminders, on the home and sleep screens |
 
 Inkcat drives every dot of the colour screen with its own sequences, learned with a camera
