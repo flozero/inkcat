@@ -1,6 +1,8 @@
 # Updates
 With the installer, or over Wi-Fi with your own server.
 
+What is new in each version: the [changelog](/changelog/).
+
 ## With the installer
 
 Open the [installer](/install/), connect the reader and choose a version. Older versions are there too. Your books and your data do not change.

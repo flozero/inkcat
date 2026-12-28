@@ -3,7 +3,8 @@
 
   tools/release publish NOTES une beta, tout d'ici : les essais de l'installation, build, sign (avec la clé de ce PC), l'envoi,
                               et son paquet pour le site. Le commit doit être poussé sur main. La toute première : --first, elle est stable
-  tools/release promote       la beta devient la version stable : les mêmes fichiers, rien n'est recompilé
+  tools/release promote       la beta devient la version stable : les mêmes fichiers, rien n'est recompilé. Et sa release GitHub, que reprend
+                              le changelog du site : les notes disent donc tout depuis la stable d'avant
   tools/release key           crée la paire de clés, une seule fois : la publique dans apps/update/key.h (à commiter),
                               la privée dans ~/.config/kobo-os/update-key.pem (jamais dans le dépôt)
   tools/release build NOTES   compile et range les fichiers dans server/releases/public, la liste dans build/release.json
@@ -20,6 +21,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -292,6 +294,19 @@ def publish(notes):
     print(f"{name} publiée, {'stable' if first else 'en beta'}. Le site la propose après : cd site && npx wrangler deploy")
 
 
+def github(release):
+    """La release GitHub, avec les notes de la version : /changelog/ les reprend."""
+    name = release["version"]
+    day, commit = name[:10], name.rsplit("-", 1)[1]
+    tags = json.loads(run("gh", "release", "list", "--limit", "100", "--json", "tagName"))
+    same = sum(tag["tagName"].startswith(day) for tag in tags)
+    notes = re.sub(r"^• ", "- ", release["notes"], flags=re.M)
+    notes += "\n\n**Install or update:** https://inkcat.app/install/\n"
+    files = [PACKAGES / f"inkcat-{name}.zip", PACKAGES / f"inkcat-{name}.zip.sig", *sorted((ROOT / "build/installer").glob("inkcat-installer-*"))]
+    run("gh", "release", "create", name, "--target", run("git", "rev-parse", commit).decode().strip(), "--latest",
+        "--title", f"Inkcat {day}" + (f" ({same + 1})" if same else ""), "--notes", notes, *map(str, files))
+
+
 def promote():
     beta, stable = published("beta"), published("release")
     if not beta or not stable:
@@ -300,6 +315,7 @@ def promote():
         sys.exit(f"la beta est déjà la stable : {stable['version']}")
     mark_stable(beta["version"])
     deploy()
+    github(beta)
     print(f"{beta['version']} est la version stable. Le site la propose après : cd site && npx wrangler deploy")
 
 

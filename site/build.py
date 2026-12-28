@@ -14,7 +14,9 @@ import os
 import re
 import shutil
 import struct
+import urllib.request
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -26,6 +28,10 @@ PUBLIC = SITE / "public"
 RELEASES = SITE.parent / "build/package"
 # L'app, en secours (tools/release installer) : pour les autres navigateurs, et là où Chromium refuse les clés USB.
 APPS = SITE.parent / "build/installer"
+# Les notes de /changelog/ : les releases de GitHub, lues ici (la page, elle, ne charge rien d'ailleurs). NOTES : la dernière
+# lecture, si GitHub ne répond pas.
+GITHUB = "https://api.github.com/repos/flozero/inkcat/releases?per_page=100"
+NOTES = SITE.parent / "build/changelog.json"
 
 
 def source(name):
@@ -181,6 +187,29 @@ def releases():
         shutil.copy(path, folder)
 
 
+def changelog():
+    try:
+        request = urllib.request.Request(GITHUB, headers={"User-Agent": "inkcat-site", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            found = json.load(response)
+        NOTES.parent.mkdir(exist_ok=True)
+        NOTES.write_text(json.dumps(found))
+    except OSError as error:
+        print(f"GitHub ne répond pas ({error}) : le changelog de la dernière fois")
+        found = json.loads(NOTES.read_text()) if NOTES.exists() else []
+    found = [r for r in found if not r["draft"] and not r["prerelease"] and re.match(r"\d{4}-\d\d-\d\d\.\d{4}-", r["tag_name"])]
+    days = [r["tag_name"][:10] for r in found]
+    out = []
+    for r in sorted(found, key=lambda r: r["tag_name"], reverse=True):
+        date = datetime.strptime(r["tag_name"][:15], "%Y-%m-%d.%H%M")
+        title = f"{date.day} {date:%B %Y}" + (f", {date:%H:%M}" if days.count(r["tag_name"][:10]) > 1 else "")
+        # Seulement ce qui change : comment installer est le même partout, et déjà sur le site.
+        blocks = r["body"].replace("\r\n", "\n").split("\n\n")
+        notes = "\n\n".join(b for b in blocks if not b.startswith(("**Install", "The installer has been tried", ">")))
+        out.append(f'<h2 id="{r["tag_name"][:15].replace(".", "-")}">{title}</h2>\n{markdown(notes)}')
+    return "\n".join(out)
+
+
 def main():
     shutil.rmtree(PUBLIC, ignore_errors=True)
     shutil.copytree(SITE / "static", PUBLIC)
@@ -191,6 +220,8 @@ def main():
     write("/support/", page("Support Inkcat", "The goals of Inkcat: more Kobo readers, then another brand.", source("support.html"), "home"))
     write("/drive/", page("Google Drive, Inkcat", "Sends the answer of Google to your eReader.", source("drive.html"), "home"))
     write("/privacy/", page("Privacy, Inkcat", "What Inkcat does with your data: it stays on your eReader.", source("privacy.html"), "home"))
+    write("/changelog/", page("Changelog, Inkcat", "What is new in each version of Inkcat.",
+                              source("changelog.html").replace("{{versions}}", changelog()), "docs"))
     script = PUBLIC / "install/package.js"
     script.write_text(script.read_text().replace("{{key}}", public_key()))
     releases()
