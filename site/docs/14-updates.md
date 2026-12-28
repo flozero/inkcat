@@ -19,10 +19,16 @@ tools/kobo shell reboot
 Keep a copy of the private key: without it, your readers accept no more updates over Wi-Fi. Then publish from the `main` branch of your own copy of the repository, once it is pushed:
 
 ```
-tools/release publish "Books open faster; New game"
+tools/release publish "Books open faster; New game" --first
 ```
 
+Without `--first`, a version is a beta: only the readers with **Beta versions** on get it. Once you like it, `tools/release promote` gives the same files to all the others.
+
 A reader that you set up from a computer does not update by itself the first time. Open **Settings → Version**, touch **Check now**, then **Install**. After that, the reader looks for a new version once an hour and shows “Update available” on the home screen.
+
+## Beta versions
+
+To get the new things first, turn on **Beta versions** in **Settings → Version**. The installer shows them too, marked “beta”. When you turn it off, the reader keeps its version until a newer stable one.
 
 ## If a version does not work
 

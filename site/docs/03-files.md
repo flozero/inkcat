@@ -7,7 +7,7 @@ Put your books, mangas and audiobooks on the reader, then find them in their app
 |---|---|
 | [From a phone](#from-a-phone) | Over Wi-Fi, without a cable. The files go to the right place on their own |
 | [From a computer](#from-a-computer) | With the USB cable. The best way for many files |
-| [From a drive](#from-a-drive) | Nextcloud, a NAS or a USB key |
+| [From a drive](#from-a-drive) | Google Drive, Nextcloud, a NAS or a USB key |
 
 [Books](/docs/books/), [Manga](/docs/manga/) and [Audio](/docs/audio/) can also find free ones on the internet: touch **Discover**.
 
@@ -35,6 +35,16 @@ The page can also download, move, rename and delete files, and change the [sleep
 1. Plug the reader into the computer. Touch the USB icon in the status bar, then **Data**.
 2. The reader is now a drive on the computer: copy your files in the folders above.
 3. Eject the drive on the computer, then touch **Disconnect** on the reader, or unplug the cable.
+
+## Google Drive
+
+1. In **Files**, touch **Add drive**, then **Google Drive**.
+2. Scan the code with the phone. It must be on the same Wi-Fi.
+3. Sign in to Google and choose your books and mangas. They show in **Files**, in **Google Drive**.
+
+Touch a file to open it, or hold it to download it. To add others, touch **Choose files** at the top of the list.
+
+> Inkcat sees only the files you choose: a new file in your Drive does not show until you choose it. Google Docs and Sheets do not show.
 
 ## From a drive
 
