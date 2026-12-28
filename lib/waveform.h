@@ -1,7 +1,7 @@
-// Nos propres transitions, chargées dans le driver (lib/display.h) : celles de Best (once_sequences, à la place de GCC16) et
-// celles des courses de plus (à la place de GCK16), pour la passe de Fast et la vidange.
+// Nos propres transitions, chargées dans le driver (lib/display.h) : celles des images (once_sequences, à la place de GCC16) et
+// celles des courses de plus (à la place de GCK16), pour la vidange.
 //
-// GCK16 vient de l'ancien Best, en deux temps ; ses séquences vers les gris ne servent plus :
+// GCK16 vient d'un ancien affichage en deux temps ; ses séquences vers les gris ne servent plus :
 // GC16 et GCC16 font passer chaque point par le noir et le blanc (le flash) : c'est ce qui rend leurs
 // gris justes, et l'écran équilibré électriquement. Sans flash, on fait en deux temps, tous deux avec
 // notre forme d'onde, à la place du mode GCK16 (celui de la nuit, que rien n'utilise ici) :
@@ -46,11 +46,11 @@ struct quiet_waveform {
 #define WHITE_PLUS 28
 #define BLACK_PLUS 4
 
-// Best : un seul passage. Le driver ne garde que 32 états d'avant : on écrit dans son tampon, pour chaque point, un code à
+// Un seul passage. Le driver ne garde que 32 états d'avant : on écrit dans son tampon, pour chaque point, un code à
 // la place (2 * la ligne + le côté) : sa poussée, de 1 à 25 (-12 à 12 trames ; voir push_code, lib/display.c).
 extern const char *const once_sequences[16][2][16]; // [ligne][côté][gris voulu] ; lib/waveform_once.c, par tools/ink/export.py
 
-// Le suivi de chaque point en Best (lib/waveform_track.c, écrit par tools/ink/track.py ; voir lib/display.c).
+// Le suivi de chaque point (lib/waveform_track.c, écrit par tools/ink/track.py ; voir lib/display.c).
 #define TRACK_TONES 120
 #define TRACK_MEMORIES 24
 #define TRACK_REST 10 // la mémoire d'un point posé par GC16

@@ -1,4 +1,4 @@
-"""Lire de vraies pages par le vrai affichage, filmé : reading.py modes(0 Fast, 1 Best) couleur(1 gris, 2 couleur) [pages] [repos].
+"""Lire de vraies pages par le vrai affichage, filmé : reading.py modes(0 un passage, 1 deux) couleur(1 gris, 2 couleur) [pages] [repos].
 Pour chaque mode, la même suite de pages : l'écart à la même page en GC16 (photo contre photo), la trace de la page
 d'avant, le flash (l'écran et par carré de 16 mm²), les temps, la charge."""
 import sys, pickle, numpy as np, cv2, time
@@ -7,7 +7,7 @@ from calibrate import calibrate
 from pages import W, H, screens
 import pages
 
-NAMES = ["Fast", "Best"]
+NAMES = ["un temps", "deux"]
 
 class Show(Ink):
     script = "show.sh"

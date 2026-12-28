@@ -5,7 +5,7 @@
 // (Fit page, Fill width), la mise en page d'un PDF (Original, Reflow) ; puis des boutons par deux : par défaut ceux des mangas (chapitre d'avant
 // ou d'après, « Series » : la page de la série), ou ceux que le lecteur donne (items). Pas de
 // « Refresh » : la barre d'état, montrée avec le menu, a le sien. Les réglages communs des
-// lecteurs sont ici aussi. L'affichage (Fast, Best) se choisit pour tous les écrans dans le centre de
+// lecteurs sont ici aussi. La couleur se choisit pour tous les écrans dans le centre de
 // contrôle (lib/display.h).
 #pragma once
 

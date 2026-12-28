@@ -1,7 +1,7 @@
 // Ce qui sert aux jeux en portrait : la croix, l'affichage, « Pass the reader », l'écran de fin.
 //
 // L'encre : un toucher s'affiche en DU sur sa petite zone (port_press) ; ce qui change pendant la partie, au
-// propre sans flash (port_show : l'affichage choisi, Fast ou Best, la couleur comprise). Un flash seulement à
+// propre sans flash (port_show : lib/display.h, la couleur comprise). Un flash seulement à
 // l'ouverture d'un jeu, à la fin d'une partie, pour « Pass the reader » (il efface toute trace de l'écran
 // d'avant : la flotte ou le code de l'autre joueur) ; l'écran d'après vient au propre, sans flash.
 

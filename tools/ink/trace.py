@@ -1,4 +1,4 @@
-"""Ce qui reste de la page d'avant : trace.py modes(0 Fast, 1 Best) couleur(1 gris, 2 couleur) [tours] [premier] [nom]. Chaque page
+"""Ce qui reste de la page d'avant : trace.py modes(0 un passage, 1 deux) couleur(1 gris, 2 couleur) [tours] [premier] [nom]. Chaque page
 est atteinte depuis chacune des deux autres, plusieurs fois, sans flash : la différence entre les deux photos est la
 trace, et rien d'autre (ni la lumière, ni GC16, qui a les siennes). En niveaux ; le bruit des photos est retiré."""
 import sys, time

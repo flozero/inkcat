@@ -11,8 +11,7 @@
 // Dans les deux : un appui long ouvre le menu (lib/reader_menu.h) ; un double toucher zoome autour du doigt
 // (50 % par défaut, réglable dans le menu), repris des images d'origine, pour lire les bulles ; un
 // glissé déplace alors la vue, un bouton de page dézoome et tourne, un autre double toucher dézoome.
-// Chaque écran s'affiche sans flash, avec l'affichage choisi dans le centre de contrôle (lib/display.h :
-// Fast ou Best).
+// Chaque écran s'affiche sans flash, en deux passages (lib/display.h).
 // Au bout d'un chapitre, on passe au suivant ; la progression est enregistrée, les chapitres
 // finis sont marqués lus. Les pages qui viennent (et le début du chapitre suivant) sont
 // téléchargées et décodées pendant qu'on lit.

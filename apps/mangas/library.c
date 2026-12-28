@@ -49,13 +49,6 @@ void library_load(void) {
 
     const cJSON *s = cJSON_GetObjectItemCaseSensitive(root, "settings");
     if (strlen(json_text(s, "language")) == 2) COPY(settings.language, json_text(s, "language"));
-    // L'ancien rendu du lecteur (« quality » : Fast, Sharp, Best, Best A, Best B) devient l'affichage de tous
-    // les écrans (lib/display.h), s'il n'est pas déjà choisi : Sharp devient Fast, les Best deviennent Best.
-    if (cJSON_GetObjectItemCaseSensitive(s, "quality")) {
-        cJSON *system = settings_read();
-        if (!cJSON_GetObjectItem(system, "display")) display_set_mode(number(s, "quality") <= 1 ? DISPLAY_FAST : DISPLAY_BEST);
-        cJSON_Delete(system);
-    }
     settings.zoom = number(s, "zoom");
     if (json_text(s, "suwayomi_url")[0]) COPY(settings.suwayomi_url, json_text(s, "suwayomi_url"));
 

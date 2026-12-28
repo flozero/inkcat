@@ -182,13 +182,13 @@ int ui_wait(struct ui_event *e, int timeout_ms) {
         long idle = sleep_wait_ms();
         if (idle >= 0 && (wait < 0 || idle < wait)) wait = idle;
         if (ringing >= 0 && (wait < 0 || ringing < wait)) wait = ringing;
-        // Fast : la passe d'après un changement, sans geste depuis (display_pass).
-        long pass = display_pass_wait_ms();
-        if (pass == 0) {
-            display_pass(ui_pending);
+        // Le second passage d'une page (display_show_page).
+        long settle = display_settle_wait_ms();
+        if (settle == 0) {
+            display_settle(ui_pending);
             continue;
         }
-        if (pass > 0 && (wait < 0 || pass < wait)) wait = pass;
+        if (settle > 0 && (wait < 0 || settle < wait)) wait = settle;
         // Un doigt posé sans bouger : l'appui long arrive à UI_LONG_PRESS_MS.
         if (finger_state.down && !finger_state.moved && !finger_state.long_done) {
             long until_long = finger_state.down_ms + UI_LONG_PRESS_MS - now;

@@ -1,7 +1,7 @@
 // L'apparence commune des apps : noir sur blanc, Noto Sans, beaucoup d'espace.
 //
 // Tout est dessiné en noir et blanc pur (texte net, sans gris). ui_show affiche une zone avec l'affichage
-// choisi dans le centre de contrôle (Fast ou Best : lib/display.h), ui_show_fast en DU pour un retour
+// lib/display.h, ui_show_fast en DU pour un retour
 // immédiat sous le doigt, ui_show_open tout l'écran avec un flash : pour le premier dessin d'une app.
 // On dessine en mémoire (rien ne bouge), puis on affiche la zone qui a changé. Une image (une page, une
 // couverture) se prépare d'abord pour l'affichage choisi : display_prepare.
@@ -217,7 +217,7 @@ void ui_gauge(int x, int y, int w, double part);
 // Un interrupteur (on : 1 ou 0), dessiné au bout à droite de r et centré en hauteur.
 void ui_toggle(struct ui_rect r, int on);
 
-// Une option d'une ligne de choix (« Fast », « Best ») : son texte en gras, sur fond noir arrondi si c'est le
+// Une option d'une ligne de choix (« Auto », « Colour ») : son texte en gras, sur fond noir arrondi si c'est le
 // choix actuel ; en plus petit s'il ne tient pas. text NULL : le fond seul (l'appelant dessine dessus).
 void ui_option(struct ui_rect r, const char *text, int chosen);
 

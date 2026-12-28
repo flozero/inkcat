@@ -1,34 +1,29 @@
-# Display modes
-Best and Fast, and what they do to the ink.
+# The display
+Sixteen greys, no flash, and colour.
 
-![The control centre, with the light, the warmth, the display and the colour](control)
+![The control centre, with the light, the warmth and the colour](control)
 
-Touch the sliders in the status bar to change the mode. It applies to every app. Inkcat starts with **Best** and **Auto**.
+Inkcat shows every app the same way: one of sixteen greys for each dot, without a flash. There is no fast mode to choose: it would not turn the page faster.
 
-| | Best | Fast |
-|---|---|---|
-| Each dot | One of sixteen greys | Black or white |
-| When you turn a page | No flash | No flash, then a second pass one second later |
-| Traces of the page before | Almost none | A few |
-| Menus | Slower | Faster |
+![A face made of black and white dots](fast) ![The same face in greys](best)
 
-![A face made of black and white dots, in Fast](fast) ![The same face in greys, in Best](best)
+The same part of a book cover: with black and white dots only, as fast e-ink modes draw it, and in Inkcat.
 
-The same part of a book cover: Fast on the left, Best on the right.
-
-## How Best works
+## How it works
 
 An e-ink dot is full of black and white particles, and the screen pushes them up or down. Usually it goes through black and white first, and you see a flash.
 
-Best follows each dot instead: it knows the shade the dot has, and pushes it straight to the new one. The pushes were learned by filming a screen with a camera. The tools are in the [repository](https://github.com/flozero/inkcat/tree/main/tools/ink).
+Inkcat follows each dot instead: it knows the shade the dot has, and pushes it straight to the new one. The pushes were learned by filming a screen with a camera. The tools are in the [repository](https://github.com/flozero/inkcat/tree/main/tools/ink).
+
+When you turn a page of a manga, a second pass comes 0.2 seconds later. It only touches the dots that are not quite right yet, so you do not see it.
 
 ## When you still see a flash
 
-Best leaves very faint traces. Inkcat clears them with a flash when you open an app, come back to the home screen, or start a new chapter. You can also touch the round arrow in the status bar.
+Very faint traces can stay. Inkcat clears them with a flash when you open an app, come back to the home screen, or start a new chapter. You can also touch the round arrow in the status bar.
 
 ## Colour
 
-A colour filter sits in front of the dots: each one shows only red, green or blue.
+A colour filter sits in front of the dots: each one shows only red, green or blue. Touch the sliders in the status bar to choose. It applies to every app.
 
 | | |
 |---|---|

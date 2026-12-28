@@ -32,7 +32,7 @@ To change it later, or to have the cat back: **Settings**, then **Sleep**. Pictu
 
 ## Light and buttons
 
-Touch the sliders in the status bar for the light, its warmth and the [display mode](/docs/display-modes/).
+Touch the sliders in the status bar for the light, its warmth and the [colour](/docs/display-modes/#colour).
 
 - **Auto warmth** makes the light warmer from 18:00 to 22:00, and back to normal between 6:00 and 7:00.
 - **Swap page buttons** exchanges forward and back.

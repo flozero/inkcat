@@ -1,4 +1,4 @@
-"""Le flash d'un changement de page, au ralenti : flash.py modes(0 Fast, 1 Best) couleur(1 gris, 2 couleur) [tours] [premier].
+"""Le flash d'un changement de page, au ralenti : flash.py modes(0 un passage, 1 deux) couleur(1 gris, 2 couleur) [tours] [premier].
 La caméra n'a que 60 images par seconde : on refait la même ronde de trois pages plusieurs fois et on superpose les
 films (l'instant où la moitié du changement est faite les cale), soit ~60 x tours images par seconde. Repérage de
 l'écran dans la même prise ; à la fin, on vérifie que la caméra n'a pas bougé. Par carré de 16 points, en niveaux :

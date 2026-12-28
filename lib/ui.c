@@ -61,7 +61,7 @@ int ui_open(void) {
 // ---------------------------------------------------------------------------
 
 // Une grande zone (un quart de l'écran ou plus) : un écran qui en remplace un autre, sans trace
-// (display_show_screen) ; le reste, avec le mode choisi.
+// (display_show_screen) ; le reste : display_show.
 void ui_show(struct ui_rect r) {
     struct ui_rect c = ui_clip(r);
     ui_press_shown(c);

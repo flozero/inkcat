@@ -150,7 +150,7 @@ jour), les jours de suite, les chapitres de manga finis. Compté d'une page tour
 |---|---|
 | `ui.h` (`ui.c`, `ui_keyboard.c`, `ui_input.c`) | l'apparence commune : barre de titre (avec l'icône des filtres), menu des filtres, pages (Previous, « 2 / 5 », Next), boutons, lignes de liste, « Continue reading », curseur, interrupteur, clavier QWERTY, pavé numérique, message, question oui/non, dessin (traits, cercles, arcs, polygones), gestes (toucher, appui long, glissé), affichage DU ou propre (flash) |
 | `ui_press.h` | le retour sous le doigt : ce qui se touche devient noir dès l'appui (une couverture : un cadre épais). Les éléments de `ui.h` s'inscrivent seuls en se dessinant ; un élément dessiné à la main : `ui_pressable(zone, arrondi)` après l'avoir dessiné |
-| `display.h`, `waveform.h` | l'affichage de tous les écrans, Fast ou Best (voir plus bas) : la préparation des images et la couleur (`display_prepare.c`), nos transitions chargées dans le driver, la charge de chaque point |
+| `display.h`, `waveform.h` | l'affichage de tous les écrans (voir plus bas) : la préparation des images et la couleur (`display_prepare.c`), nos transitions chargées dans le driver, la charge de chaque point |
 | `status_bar.h`, `panels.h`, `wifi.h`, `status.h` | la barre d'état (dessinée par `ui_title_bar`, ses touchers pris dans `ui_wait`), le centre de contrôle et la fenêtre du wifi, les réseaux (`wpa_cli`), l'heure, la batterie, l'éclairage |
 | `net.h` | GET en HTTP ou HTTPS, en mémoire ou dans un fichier (avec la progression : `net_set_progress`), redirections, délai, un en-tête en plus ; `net_request` : une autre méthode (PROPFIND…), des en-têtes, un corps ; JSON avec `cJSON.h` |
 | `paths.h`, `settings.h`, `json_file.h` | les dossiers `bin/`, `fonts/`, `certs/`, `data/<app>/` ; les réglages communs (`data/system/settings.json`) ; lire et écrire un fichier JSON |
@@ -233,16 +233,13 @@ Une seule échelle (300 points par pouce : 1 mm ≈ 11,8 pixels), la même dans 
 
 ## L'affichage (lib/display, lib/ui)
 
-Deux façons d'afficher, pour tous les écrans (menus, mangas, livres, fichiers, accueil…), choisies dans le centre
-de contrôle et gardées dans `data/system/settings.json` :
+Une seule façon d'afficher, pour tous les écrans (menus, mangas, livres, fichiers, accueil…) : les 16 gris de l'écran, sans
+trame ni flash. Le centre de contrôle ne garde que la couleur (`data/system/settings.json`). L'ancien mode Fast (noir et blanc
+tramé, DU) a disparu en décembre 2026 : l'encre de ses pages ne bougeait pas moins longtemps (~130 à 150 ms pour les deux,
+mesuré).
 
-| Display | Comment | Mesuré |
-|---|---|---|
-| Fast | chaque point noir ou blanc, tramé (Bayer 8x8, net sur 4 voisins), DU sans flash ; une seconde après, sans geste, la passe | une page ~240 ms d'encre ; flash 0,4–1 (page), 0,1 (menu) ; la trace d'une vraie page 0,21 → 0,08 niveau avec la passe |
-| Best | les 16 gris en un seul passage : chaque point suivi, poussé droit à sa couleur (12 trames au plus), appris à la caméra (`tools/ink`) | sans flash ; une page suivante prête d'avance en ~170 ms ; l'ancienne page : 0,34 niveau (un refresh complet : 0,27) |
-
-Best, en un seul passage : le driver choisit la séquence d'un point par son état d'avant ; on écrit à la place un code
-(`/dev/regal_wb`, `screen_write_states`), et nos séquences prennent la place de GCC16. Best suit chaque
+Le driver choisit la séquence d'un point par son état d'avant ; on écrit à la place un code
+(`/dev/regal_wb`, `screen_write_states`), et nos séquences prennent la place de GCC16. On suit chaque
 point (`struct track`, lib/display.c) : la teinte où il est vraiment et une mémoire de ses poussées, mises à jour à
 chaque page par un modèle appris à la caméra (`tools/ink/track.py`). Le code envoyé est la poussée elle-même
 (-12 à 12 trames, 12 au plus par page) : droit vers la couleur, sans passer par le noir ni le blanc, depuis là où le point
@@ -251,18 +248,25 @@ est, pas depuis le gris demandé. Ses voisins comptent : un point qu'on assombri
 d'écart (0,41 avec des poussées fixes par paire de gris, 0,31 en passant par les bords, qui clignote, 0,27 avec un refresh complet à
 chaque page). Un noir gardé reçoit une trame noire par page (il pâlit tout seul), un blanc gardé à côté d'un point qui
 change, deux blanches. La charge est rendue au changement de chapitre (to_edge), et déjà sur l'écran de fin, pendant qu'on le lit
-(`display_repay` : les points déjà blancs ou noirs, invisible) : le chapitre suivant n'attend plus ; en lisant, un refresh par
-le blanc (`display_fade`) seulement si sa moyenne passe sous -40. Le modèle est appris à 29 °C ; hors de 27 à 33 °C, les
+(`display_repay` : les points déjà blancs ou noirs, invisible) : le chapitre suivant n'attend plus ; en lisant, jamais
+de refresh. Le modèle est appris à 29 °C ; hors de 27 à 33 °C, les
 séquences sont allongées ou raccourcies comme DU, en trames entières réparties également, et les poussées sont choisies
 avec la force qu'elles ont vraiment à cette température (calculé, pas filmé). La forme d'onde s'écrit droit dans la
 mémoire du driver (`/dev/regal_waveform`), sans sa commande « reload », qui perdait de la mémoire.
 
+Une page du lecteur a deux passages (`display_show_page`) : l'image tout de suite, puis, 200 ms après, un second qui ne touche que
+les points encore loin de leur teinte. Le premier prend la charge en compte : un point chargé vers le blanc est poussé plus fort
+vers le noir, moins fort vers le blanc. Le second en rend au milieu des blancs, où rien ne se voit (au milieu des noirs, ça
+redessinait les vieilles pages). Filmé à 60 images par seconde : aucun flash ; sur une page noire, la trace de la page d'avant
+passe de 1,98 à 1,59. Après 115 pages à la suite, la charge moyenne s'arrête vers +34, et 0,5 % des points dépassent 65 ; le flash
+du chapitre d'après la rend. La base est la même en gris et en couleur ; seule la poussée vers le noir change
+(`display_set_colours`) : plus longue en couleur, trace dans les grands noirs 3,2 → 2,7. Essayés sans gain : pousser tous les
+noirs plus fort, nettoyer un point sur huit à chaque page.
+
 Un écran qui en remplace un autre (un quart de l'écran ou plus, peu de gris avant comme après) passe en GLR16
 (REAGL, sans flash) : mesuré à la caméra sur six navigations de l'accueil, la trace de l'écran d'avant passe de
 0,05–0,16 niveau à 0,04–0,08 (bruit 0,04). Avec beaucoup de gris (une page, une image), GLR16 les ferait passer
-par le sombre (flash 34–45 sur une page en couleur) : l'affichage choisi. En Fast, DU (deux fois plus vite),
-sauf après une image tramée (des couvertures, une page) : GLR16 seul en efface la trace (0,05 niveau, 0,15 avec
-DU) ; sans image, la même trace (0,04–0,09). Au démarrage, la vidange : tout au noir, où les points chargés
+par le sombre (flash 34–45 sur une page en couleur) : nos séquences, alors. Au démarrage, la vidange : tout au noir, où les points chargés
 vers le blanc prennent leurs courses noires en plus (invisibles), puis, s'il y en a de chargés vers le noir,
 tout au blanc, où ils prennent leurs courses blanches ; puis l'image, deux fois (display_boot ; 1,2 à ~4 s ; au
 premier essai, la charge moyenne de +4,2 à -3,9 ; la trace de l'écran d'avant, 0,06 niveau, comme avec un
@@ -271,22 +275,14 @@ au-delà de quatre courses, ou si la charge moyenne dépasse une demi-course ; s
 l'arrête entre deux tours. Au réveil, deux flashs. Ailleurs (l'ouverture d'une app, le retour à l'accueil, un nouveau
 chapitre, le lecteur fermé), un simple flash GC16 : après 90 pages, la caméra n'y voit plus rien de la charge (moins de
 0,2 niveau pour 100 trames). REFRESH_FLASH à 0 : sans flash.
-La passe de Fast (display_pass) : une course de plus, invisible (vers le bord où le point est déjà), pour une
-part des points tramés arrivés au blanc ou au noir et des « trous » entre eux, puis retour par A2 ; ~190 ms de
-choix (un geste l'arrête) et ~380 ms d'encre. Comptée dans la charge : à la limite (cinq courses de DU), un
-point ne la prend plus. Un point la prend plus souvent quand elle ramène sa charge vers 0, moins quand elle l'en
-éloigne : simulé sur un chapitre de webtoon en Fast, l'écart de la charge passe de 43 à 13 trames, les points
-refusés de ~27 % à presque aucun (16 % de points pris en plus).
-Pour ça, dans le lecteur, la trame suit la bande (display_set_phase) : fixe à
-l'écran, un point serait toujours poussé du même côté (~1 sur 4 refusés).
 Colour : Auto (chaque image, selon sa
 part de pixels colorés), Black & white (toujours en gris, 300 ppp), Colour (toujours). Le stylo des notes garde
-son A2. Une image (page, couverture) se prépare pour l'affichage choisi (`display_prepare`) ; le texte et les
+son A2. Une image (page, couverture) se prépare une fois (`display_prepare`) ; le texte et les
 cadres sont en noir et blanc pur.
 
 | Appel | Quand |
 |---|---|
-| `ui_show(zone)` | un écran qui s'ouvre, la page suivante d'une liste, une fenêtre qui se ferme : l'affichage choisi ; une grande zone avec peu de gris, GLR16 |
+| `ui_show(zone)` | un écran qui s'ouvre, la page suivante d'une liste, une fenêtre qui se ferme ; une grande zone avec peu de gris, GLR16 |
 | `ui_show_fast(zone)` | un retour sous le doigt (curseur, touches du clavier), en DU ; la zone est réaffichée avec `ui_show` à la fin du geste. Les boutons et les lignes le font seuls (`ui_pressable`) |
 | `ui_show_open()` | l'ouverture d'une app, tout retour à l'accueil, l'écran qui revient d'une autre app (Files), le lecteur fermé : GC16 avec un flash, voulu |
 | `ui_show_clean()` | tout l'écran au propre, sans flash : comme `ui_show` sur tout l'écran |
@@ -328,18 +324,16 @@ depuis le début. Le chapitre est alors marqué lu.
 La liste des chapitres de la série : « Go to » ouvre un pavé numérique, le
 numéro tapé amène à la page du chapitre (le numéro que donne la source, sinon celui du nom, sinon le rang) et le
 montre en noir ; l'ordre (Oldest first / Newest first, gardé par série) est dans les filtres.
-L'affichage des pages : celui du centre de contrôle (Fast ou Best, plus haut). La page tourne dès l'appui, pas au
+La page tourne dès l'appui, pas au
 relâché. Pendant qu'on lit, et déjà pendant que l'encre bouge, les écrans d'un appui en avant ou en arrière sont
-dessinés et préparés d'avance, avec leurs poussées en Best (~170 ms, sur les deux cœurs).
+dessinés et préparés d'avance, avec leurs poussées (~170 ms, sur les deux cœurs) : l'encre bouge ~60 ms après l'appui.
 La charge électrique de chaque point (ce que nos transitions lui donnent en plus des modes d'origine, qui ne la
-changent pas) est comptée pour tout l'écran et gardée (`data/system/charge`). Best a remplacé en décembre 2026 un Best en
-deux temps (l'image tramée, puis les gris : ~570 ms par page), et Fast new, à l'essai, a disparu.
+changent pas) est comptée pour tout l'écran et gardée (`data/system/charge`).
 La couleur : devant chaque point de l'écran, un filtre rouge, vert ou bleu, en diagonales (le point (x, y) montre
 la composante (x + y + 1) % 3). L'app écrit elle-même dans chaque point la valeur de sa composante, la couleur
 poussée de 50 % sans changer de teinte, et le driver l'affiche telle quelle. Son traitement couleur (CFA G2) triple
 l'écart de chaque composante à la moyenne : avec notre +60 % d'avant, des aplats et des teintes fausses. Mesuré à
-la caméra contre l'image d'origine (R² après la meilleure correction des couleurs, 1 = parfait) : Best 0,70 → 0,81,
-Fast 0,81 (inchangé).
+la caméra contre l'image d'origine (R² après la meilleure correction des couleurs, 1 = parfait) : 0,70 → 0,81.
 
 | Source | Où |
 |---|---|
@@ -495,8 +489,8 @@ en GC16 avec un flash, une seconde après (les modes sans flash laissent la trac
 
 L'encre (`lib/pen_ink.h`, la même que les livres et Doodle Duo) : chaque morceau de trait est affiché aussitôt
 en A2, un affichage à la fois (les suivants s'additionnent pendant ce temps) ; une seconde après le dernier trait, la
-zone est redessinée depuis les vecteurs et réaffichée avec l'affichage choisi. Mesuré sur la liseuse (un glissé
-rapide, en Best) : du toucher à la fin de l'encre ~195 ms (médiane), le premier morceau ~105 ms ; plusieurs
+zone est redessinée depuis les vecteurs et réaffichée au propre. Mesuré sur la liseuse (un glissé
+rapide) : du toucher à la fin de l'encre ~195 ms (médiane), le premier morceau ~105 ms ; plusieurs
 affichages à la fois, ou DU : pire (le driver les fait l'un après l'autre).
 
 Les données : `data/notes/<id>/` (`notebook.txt`, `page-001.txt` : les traits en points, `v` au lieu de `s` avec
@@ -610,7 +604,7 @@ Doodle Duo (`apps/games/doodle.c`) : en vrai, à deux. Celui qui dessine voit se
 « Pass the reader » : l'autre dessine. Le plus de mots gagne ; « Play again » échange qui commence. L'encre : celle
 des livres (`lib/pen_ink.h`, A2 morceau par morceau, un seul affichage à la fois), le trait lu au tactile par le crochet
 du stylet ; la paume ne dessine pas, les boutons marchent toujours. Le temps en DU chaque seconde. Le mot caché et
-« Erase all » : au propre, sans flash (vu à la caméra, en Fast et en Best : aucune trace).
+« Erase all » : au propre, sans flash (vu à la caméra : aucune trace).
 
 Sea Duel (`apps/games/seaduel.c`) : la bataille navale, la liseuse qu'on se passe. Chacun cache 5 navires (5, 4, 3,
 3, 2) sur 10 × 10 : toucher une case pose le suivant, toucher un navire le choisit, encore une fois le tourne ; une
@@ -628,8 +622,8 @@ est affichée au propre. L'émulateur ne montre pas ces couleurs (pas de filtre)
 du menu sont préparées une à une (une carte en couleur reste en couleur en Auto).
 
 L'encre des jeux en portrait (`portrait.c`) : « Pass the reader » avec un flash (rien ne reste de la flotte ou du
-mot de l'autre), l'écran d'après sans flash ; pendant le jeu, un toucher en DU sur sa zone, le reste au propre (Fast
-ou Best, la couleur préparée).
+mot de l'autre), l'écran d'après sans flash ; pendant le jeu, un toucher en DU sur sa zone, le reste au propre (la
+couleur préparée).
 
 L'encre de Snake et Crosswind (`common.c`) : tout est dessiné sur une toile en paysage, recopiée tournée dans
 l'écran. Ce qui bouge s'affiche en A2 sur de petites zones, ~8 images par seconde sur la liseuse ; le jeu suit le

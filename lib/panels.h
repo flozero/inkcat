@@ -3,7 +3,7 @@
 #pragma once
 
 // Le centre de contrôle : la luminosité et la chaleur, qui changent la lumière tout de suite ; l'affichage
-// de tous les écrans (Display : Fast, Best ; Colour : Auto, Black & white, Colour, voir lib/display.h) ;
+// de tous les écrans (Colour : Auto, Black & white, Colour, voir lib/display.h) ;
 // « Swap page buttons ».
 void control_center(int top);
 

@@ -302,7 +302,7 @@ static void show_page(void) {
 
 // Une zone d'où des traits sont partis (gommés, annulés), déjà redessinée : GC16 avec un flash, sur elle
 // seule. Les modes sans flash (A2, DU, GLR16, notre forme d'onde) laissent un point qui reste blanc où il
-// est : la trace du trait y reste (« même en Best »). Le flash les reprend tous.
+// est : la trace du trait y reste. Le flash les reprend tous.
 static void wipe(struct ui_rect r) {
     struct ui_rect s = on_screen(r);
     if (s.x < 0) s.w += s.x, s.x = 0;

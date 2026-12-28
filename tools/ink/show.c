@@ -1,6 +1,6 @@
 // De vraies pages par le vrai affichage (lib/display), pour la caméra (tools/ink/reading.py, par ssh).
 //   page K            puis largeur * hauteur * 3 octets : une page (RGB), gardée
-//   show K M C PHASE  la page K préparée et affichée dans le mode M (display.h), la couleur C ; répond les millisecondes
+//   show K M C PHASE  la page K préparée et affichée (M : 0 un passage, 1 deux comme le lecteur), la couleur C ; répond les millisecondes
 //                     de l'affichage (sans la préparation) et de la fin de l'encre
 //   flash             la même image par GC16, avec un flash (la référence) ; répond ok
 //   charge            la moyenne, l'écart, le maximum, et la part (en millièmes) au-delà de quatre courses
@@ -21,11 +21,10 @@
 
 #define PAGES 16
 static uint8_t *pages[PAGES];
-static int old_mode, old_colour;
+static int old_colour;
 static FILE *answers; // stdout est le journal de lib/display
 
 static void restore(void) {
-    display_set_mode(old_mode);
     display_set_colour(old_colour);
 }
 
@@ -38,7 +37,7 @@ int main(void) {
     dup2(2, 1);
     if (!answers || screen_open() < 0) return 1;
     size_t n = (size_t)screen.width * screen.height;
-    old_mode = display_mode(), old_colour = display_colour();
+    old_colour = display_colour();
     atexit(restore);
     signal(SIGTERM, stop), signal(SIGHUP, stop), signal(SIGINT, stop), signal(SIGPIPE, stop);
     fprintf(answers, "ready\n");
@@ -52,7 +51,6 @@ int main(void) {
             fprintf(answers, "ok\n");
         } else if (sscanf(line, "show %d %d %d %d", &k, &mode, &colour, &phase) == 4) {
             if (k < 0 || k >= PAGES || !pages[k]) break;
-            if (mode != display_mode()) display_set_mode(mode);
             if (colour != display_colour()) display_set_colour(colour);
             display_set_phase(phase);
             for (int y = 0; y < screen.height; y++) {
@@ -60,14 +58,18 @@ int main(void) {
                 for (int x = 0; x < screen.width; x++, p += 3) screen_set(x, y, RGB(p[0], p[1], p[2]));
             }
             display_prepare(0, 0, screen.width, screen.height);
+            display_set_colours(display_prepared_colour());
             display_plan(plan, NULL); // comme en lisant : la page d'après est prête avant l'appui
             fprintf(answers, "go\n");
             fflush(answers);
             long start = now_ms();
-            display_show_planned(plan);
+            display_show_page(plan);
             long shown = now_ms();
             display_wait();
-            fprintf(answers, "%ld %ld\n", shown - start, now_ms() - start);
+            long inked = now_ms();
+            while (mode && display_settling()) sleep_ms(3), display_settle(NULL);
+            display_wait();
+            fprintf(answers, "%ld %ld\n", shown - start, inked - start);
         } else if (strncmp(line, "flash", 5) == 0) {
             display_flash();
             display_wait();

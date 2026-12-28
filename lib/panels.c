@@ -34,12 +34,12 @@ static struct ui_rect screen_rect(void) {
     return (struct ui_rect){0, 0, screen.width, screen.height};
 }
 
-// Trois groupes : la lumière (luminosité, chaleur, chaleur auto), l'affichage (Display, Colour), les boutons.
+// Trois groupes : la lumière (luminosité, chaleur, chaleur auto), la couleur, les boutons.
 // Assez haute pour cacher toute l'horloge et la date : rien n'est coupé à moitié dessous.
-enum { ROW_LIGHT, ROW_WARMTH, ROW_AUTO, ROW_DISPLAY, ROW_COLOUR, ROW_SWAP, ROWS };
+enum { ROW_LIGHT, ROW_WARMTH, ROW_AUTO, ROW_COLOUR, ROW_SWAP, ROWS };
 
 static int group_start(int row) {
-    return row == ROW_DISPLAY || row == ROW_SWAP;
+    return row == ROW_COLOUR || row == ROW_SWAP;
 }
 
 static int row_top(int row) {
@@ -79,36 +79,26 @@ static void draw_switch(struct ui_rect panel, int row) {
     ui_pressable_as(r, (struct ui_rect){r.x - UI_GAP / 2, r.y, r.w + UI_GAP, r.h}, UI_RADIUS);
 }
 
-// Les lignes de choix (Display : Fast, Best ; Colour : Auto, Black & white, Colour) : le nom à gauche, puis
-// les options dans un cadre arrondi, le choix actuel en noir. Elles changent l'affichage de tous les écrans
-// (lib/display.h).
-static int choice_count(int row) {
-    return row == ROW_DISPLAY ? DISPLAY_MODES : DISPLAY_COLOURS;
-}
-
-static int choice_current(int row) {
-    return row == ROW_DISPLAY ? display_mode() : display_colour();
-}
-
-static struct ui_rect choices_rect(struct ui_rect panel, int row) {
-    struct ui_rect r = control_row(panel, row);
-    int label = ui_text_width(tr("Display"), UI_TEXT, 0) + UI_GAP;
+// La couleur (Auto, Black & white, Colour) : le nom à gauche, puis les options dans un cadre arrondi, le choix actuel en
+// noir. Elle change l'affichage de tous les écrans (lib/display.h).
+static struct ui_rect choices_rect(struct ui_rect panel) {
+    struct ui_rect r = control_row(panel, ROW_COLOUR);
+    int label = ui_text_width(tr("Colour"), UI_TEXT, 0) + UI_GAP;
     return (struct ui_rect){r.x + label, r.y, r.w - label, r.h};
 }
 
-static struct ui_rect choice_rect(struct ui_rect panel, int row, int k) {
-    struct ui_rect r = ui_inset(choices_rect(panel, row), UI_STROKE + 4);
-    int count = choice_count(row), width = r.w / count;
+static struct ui_rect choice_rect(struct ui_rect panel, int k) {
+    struct ui_rect r = ui_inset(choices_rect(panel), UI_STROKE + 4);
+    int count = DISPLAY_COLOURS, width = r.w / count;
     return (struct ui_rect){r.x + k * width, r.y, k == count - 1 ? r.w - k * width : width, r.h};
 }
 
-static void draw_choices(struct ui_rect panel, int row) {
-    struct ui_rect r = control_row(panel, row);
+static void draw_choices(struct ui_rect panel) {
+    struct ui_rect r = control_row(panel, ROW_COLOUR);
     ui_fill(r, WHITE);
-    ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, row == ROW_DISPLAY ? tr("Display") : tr("Colour"), UI_TEXT, 0, BLACK);
-    ui_frame_round(choices_rect(panel, row), UI_RADIUS + 4, UI_STROKE, BLACK);
-    const char *const *names = row == ROW_DISPLAY ? display_mode_names : display_colour_names;
-    for (int k = 0; k < choice_count(row); k++) ui_option(choice_rect(panel, row, k), tr(names[k]), k == choice_current(row));
+    ui_text(r.x, r.y + (r.h - UI_TEXT) / 2, tr("Colour"), UI_TEXT, 0, BLACK);
+    ui_frame_round(choices_rect(panel), UI_RADIUS + 4, UI_STROKE, BLACK);
+    for (int k = 0; k < DISPLAY_COLOURS; k++) ui_option(choice_rect(panel, k), tr(display_colour_names[k]), k == display_colour());
 }
 
 // Le curseur de la lumière (0) ou de la chaleur (1) ; l'icône est à sa gauche.
@@ -149,9 +139,8 @@ void control_center(int top) {
     draw_light(panel, 0);
     draw_light(panel, 1);
     draw_switch(panel, ROW_AUTO);
-    draw_group_line(panel, ROW_DISPLAY);
-    draw_choices(panel, ROW_DISPLAY);
-    draw_choices(panel, ROW_COLOUR);
+    draw_group_line(panel, ROW_COLOUR);
+    draw_choices(panel);
     draw_group_line(panel, ROW_SWAP);
     draw_switch(panel, ROW_SWAP);
     ui_show(area);
@@ -189,16 +178,13 @@ void control_center(int top) {
             continue;
         }
         int tapped = 0;
-        for (int row = ROW_DISPLAY; type == UI_TAP && row <= ROW_COLOUR; row++) {
-            for (int k = 0; k < choice_count(row); k++) {
-                if (!ui_inside(choice_rect(panel, row, k), e.x, e.y)) continue;
-                tapped = 1;
-                if (k == choice_current(row)) break;
-                if (row == ROW_DISPLAY) display_set_mode(k);
-                else display_set_colour(k);
-                draw_choices(panel, row);
-                ui_show(control_row(panel, row));
-            }
+        for (int k = 0; type == UI_TAP && k < DISPLAY_COLOURS; k++) {
+            if (!ui_inside(choice_rect(panel, k), e.x, e.y)) continue;
+            tapped = 1;
+            if (k == display_colour()) break;
+            display_set_colour(k);
+            draw_choices(panel);
+            ui_show(control_row(panel, ROW_COLOUR));
         }
         if (tapped) continue;
         if (type == UI_TAP && ui_inside(control_row(panel, ROW_SWAP), e.x, e.y)) {

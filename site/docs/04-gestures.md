@@ -57,7 +57,7 @@ In a book, hold an English word to see it in French.
 |---|---|
 | 1 | The time: the date, [Calendar and Timer](/docs/weather-calendar-timer/) |
 | 2 | Home |
-| 3 | Light, warmth and [display mode](/docs/display-modes/) |
+| 3 | Light, warmth and [colour](/docs/display-modes/#colour) |
 | 4 | Bluetooth |
 | 5 | Wi-Fi |
 | 6 | Redraw the screen, to clear any trace |

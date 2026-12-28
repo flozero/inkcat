@@ -71,7 +71,7 @@ static struct {
     uint32_t *frame; // la page à l'écran (screen.width x screen.height), ou NULL
 } decoded[DECODED];
 
-// Les écrans d'après, dessinés et préparés d'avance pendant qu'on lit, chacun avec ses poussées en Best
+// Les écrans d'après, dessinés et préparés d'avance pendant qu'on lit, chacun avec ses poussées
 // (lib/display.h) : un appui n'a plus qu'à recopier. En bande : un appui en avant, un en arrière, et deux en
 // avant ; en mode pages : la page d'après et celle d'avant. Et l'écran qu'on vient de quitter, pour y revenir.
 // Le travail se fait quand rien n'attend, dès que l'écran est parti (l'encre bouge encore), et s'arrête dès qu'un
@@ -79,10 +79,11 @@ static struct {
 #define SLOTS 5
 static struct {
     uint32_t *pixels;          // screen.width x screen.height
-    struct display_plan *plan; // ses poussées en Best, depuis l'écran affiché (display_plan_ready)
+    struct display_plan *plan; // ses poussées, depuis l'écran affiché (display_plan_ready)
     int valid;                 // dessiné et préparé
     int key;                   // la ligne de la bande en haut de l'écran (bande), ou la page (mode pages)
-    int mode, colour;          // l'affichage pour lequel il est préparé (display_mode, display_colour)
+    int coloured;              // préparé en couleur (display_prepared_colour)
+    int colour;                // le réglage pour lequel il est préparé (display_colour)
     long used;                 // quand il a servi ou été voulu la dernière fois
 } slots[SLOTS];
 
@@ -216,22 +217,25 @@ static void zoom_clamp(void) {
     r.zy = clamp_axis(r.zy, screen.height * 100 / z, r.content.y, r.content.h, screen.height);
 }
 
-// Tout l'écran, préparé pour l'affichage choisi (display_prepare) : affiché, l'encre finie. Au propre (clean :
-// CLEAN) ; à l'ouverture d'un chapitre (BREAK), un flash, qui efface tout ; s'il le faut (display_needs_flash), par le blanc
-// (FADE) ; sinon avec le plan d'un écran préparé d'avance (s'il y en a un), et sans attendre l'encre en un seul passage : l'écran d'après se prépare pendant ce temps.
+// Tout l'écran, déjà préparé (display_prepare) : affiché, l'encre finie. Au propre (clean :
+// CLEAN) ; à l'ouverture d'un chapitre (BREAK), un flash, qui
+// efface tout ; sinon avec le plan d'un écran préparé d'avance (s'il y en a un), sans attendre l'encre : l'écran d'après se
+// prépare pendant ce temps.
 #define CLEAN 1
 #define BREAK 2
-#define FADE 3
-static void show_screen(int clean, const struct display_plan *plan) {
-    if (clean == BREAK) display_flash();
-    else if (clean == FADE) display_fade();
-    else if (clean) display_clean();
-    else display_show_planned(plan);
-    if (clean == CLEAN || display_mode() == DISPLAY_FAST) display_wait();
+static int coloured; // la page dans screen.pixels est préparée en couleur
+
+static const char *colour_name(void) {
+    return coloured ? "couleur" : "gris";
 }
 
-static const char *mode_name(void) {
-    return display_mode_names[display_mode()];
+static void show_screen(int clean, const struct display_plan *plan) {
+    display_set_colours(coloured);
+    if (clean == BREAK) display_flash();
+    else if (clean) display_clean();
+    else display_show_page(plan);
+    if (clean == CLEAN) display_wait();
+    display_set_colours(0);
 }
 
 static uint8_t *decode_page(int i, int *width, int *height);
@@ -239,15 +243,14 @@ static uint8_t *decode_page(int i, int *width, int *height);
 // La place de l'écran key, prêt d'avance pour l'affichage actuel ; -1 s'il ne l'est pas.
 static int find_slot(int key) {
     for (int k = 0; k < SLOTS; k++) {
-        if (slots[k].valid && slots[k].key == key && slots[k].mode == display_mode() &&
-            slots[k].colour == display_colour())
+        if (slots[k].valid && slots[k].key == key && slots[k].colour == display_colour())
             return k;
     }
     return -1;
 }
 
 // Si l'écran key est prêt d'avance, le recopie à l'écran (en mémoire) et rend son plan (NULL s'il n'en a pas
-// de bon : en Fast, ou pas encore fait). *reused : 1 si l'écran était prêt.
+// de bon : pas encore fait). *reused : 1 si l'écran était prêt.
 static const struct display_plan *use_ahead(int key, int *reused) {
     int k = find_slot(key);
     *reused = k >= 0;
@@ -257,6 +260,7 @@ static const struct display_plan *use_ahead(int key, int *reused) {
                screen.width * 4);
     }
     slots[k].used = now_ms();
+    coloured = slots[k].coloured;
     return display_plan_ready(slots[k].plan) ? slots[k].plan : NULL;
 }
 
@@ -285,7 +289,7 @@ static void after_show(int key) {
                screen.width * 4);
     }
     slots[k].valid = 1, slots[k].key = key, slots[k].used = now_ms();
-    slots[k].mode = display_mode(), slots[k].colour = display_colour();
+    slots[k].colour = display_colour(), slots[k].coloured = coloured;
 }
 static struct ui_rect fit_rect(int width, int height);
 
@@ -404,14 +408,13 @@ static void show_vertical(int clean, long pressed_ms, const char *what) {
     r.stale = 0;
     long drawn = now_ms();
     display_set_phase(r.zoom ? 0 : r.offset); // la trame suit la bande
-    if (!reused) display_prepare(0, 0, screen.width, screen.height);
+    if (!reused) display_prepare(0, 0, screen.width, screen.height), coloured = display_prepared_colour();
     long prepared = now_ms();
-    if (!clean && !r.zoom && display_needs_flash(plan)) clean = FADE;
     show_screen(clean, plan);
     cpu_boost(0);
     printf("%s, page %d, ligne %d (%s%s) : attente %ld ms, dessin %ld ms, préparation %ld ms, affichage %ld ms, "
            "depuis l'appui (à %ld) %ld ms\n", what, strip_image_at(r.offset) + 1, r.offset - strip_top(strip_image_at(r.offset)),
-           mode_name(), reused ? plan ? ", d'avance, plan prêt" : ", d'avance" : "", start - pressed_ms,
+           colour_name(), reused ? plan ? ", d'avance, plan prêt" : ", d'avance" : "", start - pressed_ms,
            drawn - start, prepared - drawn, now_ms() - prepared, pressed_ms, now_ms() - pressed_ms);
     fflush(stdout);
     if (!r.zoom) after_show(r.offset);
@@ -531,14 +534,13 @@ static void show_page(int clean, long pressed_ms) {
     r.stale = 0;
     long drawn = now_ms();
     display_set_phase(0);
-    if (!reused) display_prepare(0, 0, screen.width, screen.height);
+    if (!reused) display_prepare(0, 0, screen.width, screen.height), coloured = display_prepared_colour();
     long prepared = now_ms();
-    if (!clean && !r.zoom && display_needs_flash(plan)) clean = FADE;
     show_screen(clean, plan);
     cpu_boost(0);
     printf("page %d/%d (%s%s) : attente %ld ms, décodage %ld ms, dessin %ld ms, préparation %ld ms, affichage %ld ms, "
            "depuis l'appui (à %ld) %ld ms\n",
-           r.page + 1, r.pages.count, mode_name(), reused ? plan ? ", d'avance, plan prêt" : ", d'avance" : "",
+           r.page + 1, r.pages.count, colour_name(), reused ? plan ? ", d'avance, plan prêt" : ", d'avance" : "",
            start - pressed_ms, decoded_ms - start, drawn - decoded_ms, prepared - drawn, now_ms() - prepared,
            pressed_ms, now_ms() - pressed_ms);
     fflush(stdout);
@@ -664,7 +666,9 @@ static int ahead_keys(int keys[3], int *first) {
 // 1 si un geste attend : le travail de fond s'arrête. Pas pour un bouton relâché, qui ne fait rien : il arrive juste
 // après l'appui, au moment où l'écran d'après se prépare.
 static int gesture(void) {
-    return ui_pressed() || buttons_power_held_ms();
+    if (ui_pressed() || buttons_power_held_ms()) return 1;
+    display_settle(NULL); // le second passage d'une page n'attend pas la fin d'une préparation
+    return 0;
 }
 
 // Dessine et prépare l'écran key dans la place k. 0 si c'est fait ; -1 s'il ne peut pas l'être maintenant
@@ -701,20 +705,22 @@ static int draw_ahead(int k, int key) {
     screen.pixels_per_line = per_line;
     if (done < 0) return -2;
     slots[k].valid = 1, slots[k].key = key, slots[k].used = now_ms();
-    slots[k].mode = display_mode(), slots[k].colour = display_colour();
+    slots[k].colour = display_colour(), slots[k].coloured = display_prepared_colour();
     return 0;
 }
 
-// Le plan de Best de la place k, depuis l'écran affiché. 0 si c'est fait (ou inutile), -2 si un geste attend.
+// Le plan de la place k, depuis l'écran affiché. 0 si c'est fait (ou inutile), -2 si un geste attend.
 static int plan_ahead(int k) {
-    if (display_mode() == DISPLAY_FAST || display_plan_ready(slots[k].plan)) return 0;
+    if (display_settling() || display_plan_ready(slots[k].plan)) return 0; // le second passage changera l'état des points
     if (!slots[k].plan) slots[k].plan = display_plan_new();
     uint32_t *pixels = screen.pixels;
     int per_line = screen.pixels_per_line;
     screen.pixels = slots[k].pixels;
     screen.pixels_per_line = screen.width;
     display_set_phase(r.strip ? slots[k].key : 0); // la trame de cet écran-là
+    display_set_colours(slots[k].coloured);
     int done = display_plan(slots[k].plan, gesture);
+    display_set_colours(0);
     screen.pixels = pixels;
     screen.pixels_per_line = per_line;
     return done < 0 && gesture() ? -2 : 0;
@@ -739,9 +745,15 @@ static void prepare_ahead(void) {
         slots[k].used = now_ms();
         if (t < first && plan_ahead(k) < 0) break;
     }
+    // Les poussées partent de l'état des points après le second passage de cette page.
+    while (display_settling() && !gesture()) sleep_ms(3);
+    for (int t = 0; t < first && !gesture(); t++) {
+        int k = find_slot(keys[t]);
+        if (k >= 0 && plan_ahead(k) < 0) break;
+    }
     cpu_boost(0);
     if (made) {
-        printf("écrans d'après : %d prêts sur %d (%s), %ld ms\n", made, n, mode_name(), now_ms() - start);
+        printf("écrans d'après : %d prêts sur %d (%s), %ld ms\n", made, n, colour_name(), now_ms() - start);
         fflush(stdout);
     }
 }
@@ -880,6 +892,7 @@ static void show_end(long pressed_ms) {
     if (r.zoom) r.zoom = 0;
     r.stale = 0;
     draw_end();
+    coloured = 0;
     show_screen(0, NULL);
     mark_read();
     save_progress(1);
@@ -1023,6 +1036,7 @@ static void redraw(void) {
     r.stale = 0;
     display_set_phase(r.strip && !r.zoom ? r.offset : 0);
     display_prepare(0, 0, screen.width, screen.height);
+    coloured = display_prepared_colour();
 }
 
 // Le zoom a changé (entrer, sortir, se déplacer) : tout l'écran, comme une page.
@@ -1034,7 +1048,7 @@ static void show_zoom(long pressed_ms, const char *what) {
     cpu_boost(0);
     show_screen(0, NULL);
     printf("%s (%s) : dessin et préparation %ld ms, affichage %ld ms, depuis le geste %ld ms\n", what,
-           mode_name(), prepared - start, now_ms() - prepared, now_ms() - pressed_ms);
+           colour_name(), prepared - start, now_ms() - prepared, now_ms() - pressed_ms);
     fflush(stdout);
 }
 

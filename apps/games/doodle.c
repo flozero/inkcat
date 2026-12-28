@@ -275,8 +275,8 @@ static void draw_word_panel(const char *heading) {
 }
 
 // Le temps arrêté ; le mot montré jusqu'à « Draw » (whole : tout l'écran, après « Pass the reader » ;
-// sinon la page ; sans flash). « Draw » efface le mot au propre, sans flash (vu à la caméra, en Fast et en
-// Best : aucune trace pour celui qui devine).
+// sinon la page ; sans flash). « Draw » efface le mot au propre, sans flash (vu à la caméra : aucune
+// trace pour celui qui devine).
 // 0 : on dessine, 1 : la croix.
 static int reveal(const char *heading, int whole) {
     remaining = time_left();

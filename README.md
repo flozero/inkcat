@@ -20,7 +20,7 @@ draws straight to the screen.
 | **Files** | the reader's files, WebDAV drives (Nextcloud, NAS), files sent from a phone |
 | **Weather**, **Calendar**, **Timer** | events with reminders, on the home and sleep screens |
 
-The **Best** display mode drives every dot of the colour screen with its own sequences, learned with a camera
+Inkcat drives every dot of the colour screen with its own sequences, learned with a camera
 ([tools/ink](tools/ink)): sixteen greys in one pass, no flash between pages.
 
 Books bought from Kobo (DRM) cannot be opened.

@@ -10,7 +10,7 @@ enum {
     WAVEFORM_GL16 = 3,   // 16 gris, laisse peu de traces sur du texte
     WAVEFORM_GLR16 = 4,  // REAGL : 16 gris, presque sans traces
     WAVEFORM_A2 = 6,     // noir et blanc, le plus rapide (~120 ms)
-    WAVEFORM_GCK16 = 8,  // 16 gris, la nuit (Best y met sa forme d'onde : lib/waveform.h)
+    WAVEFORM_GCK16 = 8,  // 16 gris, la nuit (lib/display y met sa forme d'onde : lib/waveform.h)
     WAVEFORM_GCC16 = 10, // couleur (~610 ms)
     WAVEFORM_GLRC16 = 11 // couleur, REAGL
 };

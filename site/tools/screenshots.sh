@@ -99,10 +99,6 @@ app mangas --continue; shot manga-page; stop
 alice="$WORK/build/Books/Alice's Adventures in Wonderland.epub"
 app livres; sleep 6; shot books # les couvertures, faites en fond
 tap 220 440; dots best; stop
-kept=$(cat "$WORK/build/data/system/settings.json" 2> /dev/null || echo '{}')
-echo '{ "display": "fast", "colour": "grey" }' > "$WORK/build/data/system/settings.json"
-app livres; tap 220 440; dots fast; stop
-echo "$kept" > "$WORK/build/data/system/settings.json"
 app livres "$alice"
 for _ in 1 2 3 4; do ctl press forward; ctl wait 500 8000; done
 hold 560 875; shot dictionary; tap 600 1660

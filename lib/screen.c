@@ -1,6 +1,7 @@
 #include "screen.h"
 
 #include <fcntl.h>
+#include <pthread.h>
 #include <linux/fb.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,6 +130,31 @@ int screen_states(uint8_t *out) {
     return 0;
 }
 
+#define OTHER_BYTES (256 * 1024)
+struct columns {
+    uint16_t *live;
+    const uint8_t *codes;
+    int from, to, top, height;
+    uint8_t *other; // à écrire pour vider le cache (la pile d'un fil est trop petite)
+};
+
+static void *write_columns(void *arg) {
+    const struct columns *c = arg;
+    for (int x = c->from; x < c->to; x++) {
+        uint16_t *column = &c->live[(size_t)x * screen.height];
+        const uint8_t *code = &c->codes[(size_t)c->top * screen.width + x];
+        for (int y = c->top; y < c->top + c->height; y++, code += screen.width) {
+            uint16_t *p = &column[screen.height - 1 - y];
+            if (*code != KEEP_CODE) *p = (*p & 0x07FF) | *code << 11;
+        }
+    }
+    // Avant de lire son tampon, le driver ne vide que le cache du processeur où il tourne (et celui, commun, de
+    // niveau 2) : on pousse nos écritures hors du nôtre (32 Ko), en écrivant ailleurs. Chaque cœur le sien.
+    volatile uint8_t *other = c->other;
+    for (size_t i = 0; i < OTHER_BYTES; i += 32) other[i]++;
+    return NULL;
+}
+
 int screen_write_states(int left, int top, int width, int height, const uint8_t *codes) {
     static uint16_t *live;
     if (!live) {
@@ -139,18 +165,14 @@ int screen_write_states(int left, int top, int width, int height, const uint8_t 
         if (m == MAP_FAILED) return -1;
         live = m;
     }
-    for (int x = left; x < left + width; x++) {
-        uint16_t *column = &live[(size_t)x * screen.height];
-        const uint8_t *code = &codes[(size_t)top * screen.width + x];
-        for (int y = top; y < top + height; y++, code += screen.width) {
-            uint16_t *p = &column[screen.height - 1 - y];
-            if (*code != KEEP_CODE) *p = (*p & 0x07FF) | *code << 11;
-        }
-    }
-    // Avant de lire son tampon, le driver ne vide que le cache du processeur où il tourne (et celui, commun, de
-    // niveau 2) : on pousse nos écritures hors du nôtre (32 Ko), en écrivant ailleurs.
-    static volatile uint8_t other[256 * 1024];
-    for (size_t i = 0; i < sizeof other; i += 32) other[i]++;
+    // Chaque cœur la moitié des colonnes.
+    static uint8_t other[2][OTHER_BYTES];
+    struct columns first = {live, codes, left, left + width / 2, top, height, other[0]}, second = {live, codes, left + width / 2, left + width, top, height, other[1]};
+    pthread_t thread;
+    int apart = pthread_create(&thread, NULL, write_columns, &second) == 0;
+    write_columns(&first);
+    if (apart) pthread_join(thread, NULL);
+    else write_columns(&second);
     return 0;
 }
 

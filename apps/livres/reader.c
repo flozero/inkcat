@@ -253,7 +253,7 @@ static void draw_view(void) {
     }
     blit();
     struct ui_rect page = area();
-    display_prepare(page.x, page.y, page.w, page.h); // pour l'affichage choisi (Fast : tramée)
+    display_prepare(page.x, page.y, page.w, page.h); // les 16 gris, ou la couleur
     draw_footer();
     if (r.finger) draw_finger_bar();
     if (r.listening) draw_listen_bar();

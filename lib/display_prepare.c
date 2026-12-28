@@ -1,5 +1,5 @@
-// La préparation des images pour l'affichage choisi (display_prepare, lib/display.h) : la trame de Fast, les
-// gris de Best, la couleur écrite pour le filtre de chaque point.
+// La préparation des images (display_prepare, lib/display.h) : les
+// 16 gris, la couleur écrite pour le filtre de chaque point.
 #include "display.h"
 #include "display_prepare.h"
 
@@ -11,15 +11,11 @@
 #include "screen.h"
 
 // ---------------------------------------------------------------------------
-// Les seuils de la trame : un octet devient blanc s'il dépasse le seuil de sa place à l'écran.
-// La même place garde le même seuil d'une image à l'autre : un aplat ne change pas de points.
+// Les niveaux, et la trame : la même place garde le même seuil d'une image à l'autre
 // ---------------------------------------------------------------------------
 
 #define BLACK_POINT 16  // en dessous : noir franc
-#define WHITE_POINT 235 // au-dessus : blanc franc (le fond, les marges, sans points de trame)
-
-// Les seuils sont comparés à l'image avant les niveaux : un seuil t (de 0 à 255) y devient
-#define BEFORE_LEVELS(t) (BLACK_POINT + (t) * (WHITE_POINT - BLACK_POINT) / 255)
+#define WHITE_POINT 235 // au-dessus : blanc franc (le fond, les marges)
 
 static const uint8_t bayer8[8][8] = {
     {0, 32, 8, 40, 2, 34, 10, 42},  {48, 16, 56, 24, 50, 18, 58, 26},
@@ -27,22 +23,6 @@ static const uint8_t bayer8[8][8] = {
     {3, 35, 11, 43, 1, 33, 9, 41},  {51, 19, 59, 27, 49, 17, 57, 25},
     {15, 47, 7, 39, 13, 45, 5, 37}, {63, 31, 55, 23, 61, 29, 53, 21},
 };
-
-// Les seuils de chaque ligne de l'écran (y modulo 8), octet par octet, avant les niveaux.
-// La transparence a un seuil de 0 : elle reste blanche (255).
-static uint8_t *bayer_rows[8];
-
-static int make_rows(void) {
-    int bytes = screen.width * 4;
-    for (int r = 0; r < 8; r++) {
-        bayer_rows[r] = malloc(bytes);
-        if (!bayer_rows[r]) return -1;
-        for (int i = 0; i < bytes; i++) {
-            bayer_rows[r][i] = i % 4 == 3 ? 0 : BEFORE_LEVELS(bayer8[r][(i / 4) & 7] * 4 + 2);
-        }
-    }
-    return 0;
-}
 
 // ---------------------------------------------------------------------------
 // La couleur. Devant chaque point de l'écran (Kaleido 3), un filtre rouge, vert ou bleu, en diagonales :
@@ -99,54 +79,6 @@ static int in_colour(int x, int y, int w, int h) {
     return c == DISPLAY_COLOUR || (c == DISPLAY_AUTO && is_colour(x, y, w, h));
 }
 
-// ---------------------------------------------------------------------------
-// Fast : la netteté (l'écart d'un point à ses 4 voisins, divisé par 2, s'ajoute), les niveaux et la trame,
-// d'un coup. Les calculs se font octet par octet (les 4 d'un pixel, transparence comprise, qui reste à 255),
-// sans branche ni table : le compilateur les fait 8 ou 16 à la fois (NEON).
-// ---------------------------------------------------------------------------
-
-// En gris : current, la ligne ; up et down, ses voisines.
-static void fast_row(const uint8_t *up, const uint8_t *current, const uint8_t *down, uint8_t *out,
-                     const uint8_t *threshold, int bytes) {
-    for (int i = 0; i < bytes; i++) { // les bords gauche et droit (un pixel) : sans netteté
-        if (i == 4) i = bytes - 4;
-        out[i] = current[i] > threshold[i] ? 255 : 0;
-    }
-    for (int i = 4; i < bytes - 4; i++) {
-        int v = 3 * current[i] - ((current[i - 4] + current[i + 4] + up[i] + down[i]) >> 1);
-        out[i] = v > threshold[i] ? 255 : 0;
-    }
-}
-
-// En couleur : la netteté de chaque composante, puis la valeur du point pour son filtre (colour_value),
-// tramée. (x0, y) : le premier point de la ligne, à l'écran.
-static void fast_colour_row(const uint8_t *up, const uint8_t *current, const uint8_t *down, uint8_t *out,
-                            const uint8_t *threshold, int bytes, int x0, int y) {
-    for (int i = 0; i < bytes; i += 4) {
-        int c[3];
-        for (int k = 0; k < 3; k++) {
-            int v = current[i + k];
-            if (i > 0 && i < bytes - 4) v = 3 * v - ((current[i + k - 4] + current[i + k + 4] + up[i + k] + down[i + k]) >> 1);
-            c[k] = v < 0 ? 0 : v > 255 ? 255 : v;
-        }
-        uint8_t bit = colour_value(c, filter_of(x0 + i / 4, y), COLOUR_GAIN) > threshold[i] ? 255 : 0;
-        out[i] = out[i + 1] = out[i + 2] = bit;
-        out[i + 3] = 255;
-    }
-}
-
-// Une ligne de l'image dans out : telle quelle (en couleur), ou sa luminosité (en gris).
-static void load_row(uint8_t *out, const uint8_t *row, int bytes, int colour) {
-    if (colour) {
-        memcpy(out, row, bytes);
-        return;
-    }
-    for (int i = 0; i < bytes; i += 4) {
-        out[i] = out[i + 1] = out[i + 2] = (77 * row[i] + 150 * row[i + 1] + 29 * row[i + 2]) >> 8;
-        out[i + 3] = 255;
-    }
-}
-
 // Toutes les 64 lignes, un préparatif fait d'avance s'arrête si stop() rend 1 (un geste attend).
 #define STOP_ROWS 64
 int display_stopped(int (*stop)(void), int row) {
@@ -163,36 +95,8 @@ const uint8_t *display_dither_row(int y) {
     return bayer8[(y + phase) & 7];
 }
 
-// Fast sur une zone (ses voisins hors de la zone : le point lui-même). -1 si arrêtée (stop).
-static int prepare_fast(int x0, int top, int w, int height, int colour, int (*stop)(void)) {
-    int bytes = w * 4, stride = screen.pixels_per_line * 4;
-    uint8_t *pixels = (uint8_t *)screen.pixels + (size_t)x0 * 4;
-    static uint8_t *rows[3];
-    static int room;
-    if (room < bytes) {
-        for (int k = 0; k < 3; k++) free(rows[k]), rows[k] = malloc(bytes);
-        room = rows[0] && rows[1] && rows[2] ? bytes : 0;
-        if (!room) return 0;
-    }
-    uint8_t *previous = rows[0], *current = rows[1], *next = rows[2];
-    load_row(current, &pixels[(size_t)top * stride], bytes, colour);
-    memcpy(previous, current, bytes);
-    for (int y = top; y < top + height; y++) {
-        uint8_t *row = &pixels[(size_t)y * stride];
-        if (y + 1 < top + height) load_row(next, row + stride, bytes, colour);
-        else memcpy(next, current, bytes);
-        const uint8_t *threshold = bayer_rows[(y + phase) & 7] + (size_t)x0 * 4;
-        if (colour) fast_colour_row(previous, current, next, row, threshold, bytes, x0, y);
-        else fast_row(previous, current, next, row, threshold, bytes);
-        uint8_t *swap = previous;
-        previous = current, current = next, next = swap;
-        if (display_stopped(stop, y - top)) return -1;
-    }
-    return 0;
-}
-
 // ---------------------------------------------------------------------------
-// Best : les vrais niveaux de l'écran, sans trame
+// Les vrais niveaux de l'écran, sans trame
 // ---------------------------------------------------------------------------
 
 #define BEST_GAMMA 1.15  // les gris moyens un peu plus sombres : l'encre les rend pâles
@@ -259,16 +163,20 @@ static int prepare_best(int x0, int y0, int w, int h, int colour, int (*stop)(vo
     return 0;
 }
 
+static int prepared_colour;
+
+int display_prepared_colour(void) {
+    return prepared_colour;
+}
+
 int display_prepare_until(int x, int y, int w, int h, int (*stop)(void)) {
     if (x < 0) w += x, x = 0;
     if (y < 0) h += y, y = 0;
     if (x + w > screen.width) w = screen.width - x;
     if (y + h > screen.height) h = screen.height - y;
     if (w <= 0 || h <= 0) return 0;
-    int colour = in_colour(x, y, w, h);
-    if (display_mode() != DISPLAY_FAST) return prepare_best(x, y, w, h, colour, stop);
-    if (!bayer_rows[0] && make_rows() < 0) return 0;
-    return prepare_fast(x, y, w, h, colour, stop);
+    int colour = prepared_colour = in_colour(x, y, w, h);
+    return prepare_best(x, y, w, h, colour, stop);
 }
 
 void display_prepare(int x, int y, int w, int h) {
