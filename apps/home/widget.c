@@ -174,7 +174,7 @@ int widget_panel(void (*redraw)(void)) {
     for (;;) {
         struct ui_event e;
         int type = ui_wait(&e, -1);
-        if (type == UI_BUTTON && e.down) break;
+        if (type == UI_HOME || (type == UI_BUTTON && e.down)) break;
         if (type != UI_TAP) continue;
         if (!ui_inside(p.box, e.x, e.y)) break; // à côté : fermer
         if (ui_inside(p.open, e.x, e.y)) {

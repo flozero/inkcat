@@ -18,8 +18,8 @@ const char *clock_popup(int top);
 
 // Une page avec les réseaux visibles, celui où l'on est coché, page par page (Previous, Next,
 // les boutons de page). Toucher un autre réseau demande son mot de passe (s'il en faut un)
-// et s'y connecte. Revient avec la flèche ; l'appelant redessine son écran.
-void wifi_page(void);
+// et s'y connecte. Revient avec la flèche (0) ou la maison (1) ; l'appelant redessine son écran.
+int wifi_page(void);
 
 // L'USB, branchée à un PC : « Charge only » (le choix actuel) ou « Data » (le PC voit la mémoire : lib/usb.h).
 // Rend 1 si « Data » est choisi : la demande est faite, l'appelant ramène à l'accueil (ui_go_home).
@@ -32,4 +32,4 @@ void download_popup(int top);
 // Le Bluetooth (lib/bt_panels.c) : la petite fenêtre (l'interrupteur, l'appareil connecté, « Devices » : rend 1),
 // puis la page des appareils (toucher : connecter ou déconnecter ; appui long : oublier).
 int bt_popup(int top);
-void bt_page(void);
+int bt_page(void);

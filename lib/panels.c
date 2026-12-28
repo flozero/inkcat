@@ -583,7 +583,7 @@ static void turn(struct wifi_page *w, int step) {
     ui_show(content_rect());
 }
 
-void wifi_page(void) {
+int wifi_page(void) {
     static struct wifi_page w; // 64 réseaux : pas sur la pile
     memset(&w, 0, sizeof w);
     w.searching = 1;
@@ -600,6 +600,7 @@ void wifi_page(void) {
         struct ui_event e;
         int wait = w.searching ? (int)(search_end - now_ms()) : -1;
         int type = ui_wait(&e, w.searching && wait < 0 ? 0 : wait);
+        if (type == UI_HOME) return 1;
         if (type == UI_TIMEOUT) {
             w.searching = 0;
             reload(&w);
@@ -635,6 +636,6 @@ void wifi_page(void) {
             }
             continue;
         }
-        if (type == UI_TAP && ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
+        if (type == UI_TAP && ui_title_bar_hit(e.x, e.y) == UI_BACK) return 0;
     }
 }

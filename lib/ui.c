@@ -715,7 +715,9 @@ int ui_filter_menu(struct ui_filter *groups, int count) {
     int result = -1;
     while (result < 0) {
         struct ui_event e;
-        if (ui_wait(&e, -1) != UI_TAP) continue;
+        int type = ui_wait(&e, -1);
+        if (type == UI_HOME) ui_go_home(), result = 0; // l'écran dessous se ferme aussi
+        if (type != UI_TAP) continue;
         if (!ui_inside(box, e.x, e.y)) result = 0; // à côté : fermer
         for (int g = 0; g < count; g++) {
             for (int o = 0; o < option_count(&groups[g]); o++) {
@@ -782,7 +784,9 @@ int ui_confirm(const char *question, const char *yes, const char *no) {
     int answer = -1;
     while (answer < 0) {
         struct ui_event e;
-        if (ui_wait(&e, -1) != UI_TAP) continue;
+        int type = ui_wait(&e, -1);
+        if (type == UI_HOME) ui_go_home(), answer = 0; // l'écran dessous se ferme aussi
+        if (type != UI_TAP) continue;
         if (ui_inside(yes_button, e.x, e.y)) answer = 1;
         else if (ui_inside(no_button, e.x, e.y) || !ui_inside(box, e.x, e.y)) answer = 0;
     }

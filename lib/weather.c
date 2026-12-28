@@ -179,7 +179,10 @@ int weather_find_city(struct place *p) {
     ui_show((struct ui_rect){0, 0, screen.width, screen.height});
     for (;;) {
         struct ui_event e;
-        if (ui_wait(&e, -1) != UI_TAP) continue;
+        int type = ui_wait(&e, -1);
+        if (type == UI_HOME) ui_go_home(); // l'écran d'avant se ferme aussi
+        if (type == UI_HOME) return 0;
+        if (type != UI_TAP) continue;
         if (ui_title_bar_hit(e.x, e.y) == UI_BACK) return 0;
         for (int i = 0; i < count; i++) {
             if (!ui_inside(rows[i], e.x, e.y)) continue;

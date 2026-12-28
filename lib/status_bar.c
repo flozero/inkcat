@@ -165,6 +165,7 @@ static int home_wanted; // l'accueil : la maison touchée, ui_wait rendra UI_HOM
 static int with_clock;  // l'heure à gauche
 static int held = -1;   // l'icône sous le doigt (-1 : aucune)
 static int busy;        // une fenêtre de la barre est ouverte : ses touchers vont à elle
+#define BUSY_PAGE 2      // busy : une page entière (les réseaux, le Bluetooth) ; seule la maison marche
 static long next_minute; // quand remettre l'heure à jour (now_ms)
 static long next_check;  // quand relire la batterie (now_ms) : le chargeur se voit en quelques secondes
 static int battery_shown = -2, charging_shown = -1; // ce que l'icône montre
@@ -414,7 +415,8 @@ static void open_panel(int i) {
     } else if (i == BLUETOOTH) {
         uint32_t *before = ui_save(all);
         if (bt_popup(top)) {
-            bt_page();
+            busy = BUSY_PAGE;
+            go_home = bt_page();
             if (before) ui_restore(all, before);
             ui_status_bar(clock);
             ui_show(all);
@@ -427,7 +429,8 @@ static void open_panel(int i) {
     } else {
         uint32_t *before = ui_save(all);
         if (wifi_popup(top)) {
-            wifi_page();
+            busy = BUSY_PAGE;
+            go_home = wifi_page();
             if (before) ui_restore(all, before);
             ui_status_bar(clock); // le wifi a pu changer
             ui_show(all);
@@ -442,14 +445,14 @@ static void open_panel(int i) {
 }
 
 int status_bar_take(const struct ui_event *e) {
-    if (!shown || busy) return 0;
+    if (!shown || (busy && busy != BUSY_PAGE)) return 0;
     if (e->type == UI_DOWN) {
         held = -1;
         if (e->y >= UI_STATUS_HEIGHT) return 0;
         for (int i = DOWNLOAD; i < BATTERY; i++) { // le terminal ne s'ouvre pas
-            if (visible(i) && ui_inside(icon_hit(i), e->x, e->y)) held = i;
+            if ((!busy || i == HOME) && visible(i) && ui_inside(icon_hit(i), e->x, e->y)) held = i;
         }
-        if (with_clock && ui_inside(clock_hit(), e->x, e->y)) held = CLOCK;
+        if (with_clock && !busy && ui_inside(clock_hit(), e->x, e->y)) held = CLOCK;
         if (held < 0) return 0;
         draw_icon(held, 1);
         ui_show_fast(target_back(held));

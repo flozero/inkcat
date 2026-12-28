@@ -209,7 +209,7 @@ static void refresh(void) {
     ui_show(screen_rect());
 }
 
-void bt_page(void) {
+int bt_page(void) {
     page = 0;
     searching = 1;
     reload();
@@ -223,7 +223,7 @@ void bt_page(void) {
     for (;;) {
         struct ui_event e;
         int type = ui_wait(&e, -1);
-        if (type == UI_HOME) return;
+        if (type == UI_HOME) return 1;
         if (type == UI_DOWN) {
             pressed = -1;
             for (int i = 0; i < rows_shown(); i++) {
@@ -273,6 +273,6 @@ void bt_page(void) {
             }
             continue;
         }
-        if (type == UI_TAP && ui_title_bar_hit(e.x, e.y) == UI_BACK) return;
+        if (type == UI_TAP && ui_title_bar_hit(e.x, e.y) == UI_BACK) return 0;
     }
 }

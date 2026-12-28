@@ -175,7 +175,11 @@ int ui_keyboard(const char *prompt, char *text, size_t size) {
     int result = -1, pressed = 0, pressed_row = 0, pressed_index = 0;
     while (result < 0) {
         struct ui_event e;
-        ui_wait(&e, -1);
+        if (ui_wait(&e, -1) == UI_HOME) { // fermé, et l'écran dessous aussi
+            ui_go_home();
+            result = 0;
+            continue;
+        }
         if (e.type == UI_DOWN) {
             if (find_key(&k, e.x, e.y, &pressed_row, &pressed_index)) {
                 pressed = 1;
@@ -323,7 +327,11 @@ int ui_number_pad(const char *prompt, char *text, size_t size) {
     int result = -1, pressed = 0, pressed_row = 0, pressed_col = 0;
     while (result < 0) {
         struct ui_event e;
-        ui_wait(&e, -1);
+        if (ui_wait(&e, -1) == UI_HOME) { // fermé, et l'écran dessous aussi
+            ui_go_home();
+            result = 0;
+            continue;
+        }
         if (e.type == UI_DOWN) {
             if (find_pad_key(&p, e.x, e.y, &pressed_row, &pressed_col)) {
                 pressed = 1;
