@@ -104,6 +104,7 @@ static int sort_order;
 
 static int compare(const void *a, const void *b) {
     const struct item *x = a, *y = b;
+    if ((x->kind == KIND_CHOOSE) != (y->kind == KIND_CHOOSE)) return x->kind == KIND_CHOOSE ? -1 : 1;
     if (x->folder != y->folder) return x->folder ? -1 : 1;
     if (sort_order == SORT_DATE && x->mtime != y->mtime) return x->mtime > y->mtime ? -1 : 1;
     if (sort_order == SORT_SIZE && x->size != y->size) return x->size > y->size ? -1 : 1;
@@ -136,6 +137,10 @@ int kind_of(const char *name) {
 
 void item_subtitle(const struct item *it, char *out, size_t size) {
     char type[16], bytes[32];
+    if (it->kind == KIND_CHOOSE) {
+        snprintf(out, size, "%s", tr("On your phone"));
+        return;
+    }
     snprintf(type, sizeof type, "%s", tr("File"));
     if (it->folder) { // sa taille : sur la liseuse seulement (un drive ne la donne pas)
         const char *what = it->kind == KIND_MANGA ? tr("Image folder · Manga") : tr("Folder");

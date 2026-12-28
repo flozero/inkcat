@@ -2,6 +2,8 @@
 #pragma once
 #include <stddef.h>
 
+#include "ui.h"
+
 // ---------------------------------------------------------------------------
 // Les dossiers
 // ---------------------------------------------------------------------------
@@ -26,6 +28,7 @@ enum {
     KIND_FOLDER,  // un dossier
     KIND_BOOK,    // EPUB, PDF, FB2, MOBI, TXT, XPS : l'app livres
     KIND_MANGA,   // CBZ, ou un dossier d'images : l'app mangas
+    KIND_CHOOSE,  // « Choose files » : la première ligne de Google Drive
 };
 
 struct item {
@@ -57,14 +60,16 @@ void item_subtitle(const struct item *it, char *out, size_t size);
 int list_local(const char *dir, struct items *out);
 
 // ---------------------------------------------------------------------------
-// Les drives (WebDAV), gardés dans data/files/drives.json
+// Les drives (WebDAV et Google Drive), gardés dans data/files/drives.json
 // ---------------------------------------------------------------------------
 
+#define GOOGLE_TOKEN 600
 struct drive {
     char name[64];
     char url[512];      // http://… ou https://…, la racine du partage
     char user[128];
     char password[128];
+    char token[GOOGLE_TOKEN]; // Google Drive : l'accès donné par Google (url, user et password sont vides)
 };
 #define DRIVES_MAX 20
 extern struct drive drives[DRIVES_MAX];
@@ -76,13 +81,24 @@ void drives_save(void);
 // changer, ou NULL pour en ajouter un. 1 si enregistré.
 int drive_form(struct drive *d);
 
-// WebDAV (webdav.c). La dernière erreur, en anglais pour l'utilisateur : dav_error.
+// Google Drive (google.c).
+int google_available(void);         // cette version a son identifiant Google
+struct drive *google_drive(void);   // celui des drives, NULL s'il n'y en a pas
+// L'écran pour se connecter et choisir des fichiers (la première fois, ou d'autres). 1 si c'est fait.
+int google_screen(void);
+int google_list(const struct drive *d, struct items *out); // les fichiers choisis. 0 si ok (sinon dav_error)
+int google_auth(const struct drive *d); // l'en-tête Authorization des requêtes suivantes. 0 si ok (sinon dav_error)
+extern int google_lost;             // l'erreur est que l'accès n'est plus valable : se reconnecter
+
+// WebDAV (webdav.c) ; dav_list et dav_download servent aussi à Google Drive. La dernière erreur, en anglais pour l'utilisateur : dav_error.
 extern char dav_error[300];
 // Le contenu du dossier url (PROPFIND, Depth 1), sans le dossier lui-même ni les fichiers cachés. 0 si ok.
 int dav_list(const struct drive *d, const char *url, struct items *out);
 // Télécharge url dans path (écrit à côté, puis renommé), avec la progression (voir lib/net.h). 0 si ok.
 int dav_download(const struct drive *d, const char *url, const char *path,
                  void (*progress)(long long done, long long total, void *arg), void *arg);
+// Encode une valeur pour une adresse (tout sauf les lettres, les chiffres et - . _ ~).
+void url_encode(const char *in, char *out, size_t size);
 // L'adresse de la racine d'un drive, avec un / à la fin.
 void dav_root(const struct drive *d, char *out, size_t size);
 
@@ -92,6 +108,8 @@ void dav_root(const struct drive *d, char *out, size_t size);
 
 // « From phone » (receive.c) : la page d'envoi servie par la liseuse, tant que l'écran est ouvert.
 void receive_screen(void);
+// Un QR code, dans r (106 octets de texte au plus).
+void draw_qr(const char *text, struct ui_rect r);
 
 // Un dossier : de la liseuse (d NULL, where : son chemin) ou d'un drive (where : son adresse).
 // Revient au dossier d'avant (la flèche retour).

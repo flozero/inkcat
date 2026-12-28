@@ -60,7 +60,8 @@ le wifi est là, télécharge ce qui a changé ; une ligne « Update available �
 Install ou Later. Settings → Version : chercher maintenant, installer, revenir à la version d'avant.
 
 ```sh
-tools/release publish "Books open faster; New game: Sea Duel"   # publier main, d'ici (les points séparés par ;)
+tools/release publish "Books open faster; New game: Sea Duel"   # publier main en beta, d'ici (les points séparés par ;)
+tools/release promote       # la beta devient la version stable : les mêmes fichiers
 tools/boot/test-update.sh   # l'installation et le retour, une coupure à chaque étape (aussi lancé avant de publier)
 ```
 
@@ -83,11 +84,17 @@ ne pas changer le sens des anciens). Le journal : `update/log`.
 Install, pour revenir aux versions publiées), et efface la version d'avant. Sans recherche automatique :
 Settings → Automatic (`"update_check": false` dans `data/system/settings.json`).
 
+Deux canaux : `release` (stable) et `beta`. Une liseuse suit la stable ; Settings → Version → Beta versions la fait suivre la
+beta (`"update_beta": true`). Revenue en stable, elle garde sa version jusqu'à une stable plus récente. Les deux listes et
+leurs fichiers sont dans `server/releases/public/`, sur le PC qui publie (hors du dépôt) : publier depuis un autre PC demande
+de le copier d'abord, `tools/release` refuse sinon. Le site propose les deux dernières stables, puis la beta. La landing et la
+doc ne parlent d'une nouveauté qu'une fois stable.
+
 À faire une fois :
 
 1. `tools/release key`, commiter `apps/update/key.h`, garder une copie de la clé privée (perdue : plus de mise à jour sans ssh),
    puis `gh secret set UPDATE_PRIVATE_KEY < ~/.config/kobo-os/update-key.pem`.
-2. Pousser sur main (le serveur se déploie et crée `kobo-releases`), puis publier une première version.
+2. Pousser sur main (le serveur se déploie et crée `kobo-releases`), puis publier une première version (`publish … --first`).
 3. Sur chaque liseuse, par ssh : `tools/kobo install-boot` (`KOBO_HOST` choisit laquelle), redémarrer, puis Settings →
    Version → Check now et Install : elle passe d'une version dev à une version publiée.
 
@@ -552,6 +559,12 @@ Les drives : WebDAV (Nextcloud, un NAS, `rclone serve webdav`), avec un utilisat
 Dans un drive, un appui long : Open (téléchargé dans `data/files/cache/`, un seul fichier gardé), Download (dans
 `Books/`, `Mangas/<Série>/` ou `Downloads/`, avec « Downloading… 42% »), Add to library. Les données :
 `data/files/drives.json` (mode 600 : les mots de passe y sont en clair).
+
+Google Drive (`apps/files/google.c`) : seulement les fichiers choisis (permission `drive.file`, sans vérification longue par
+Google). La liseuse montre un QR code vers elle-même, renvoie le téléphone chez Google (connexion et choix en une fois),
+Google revient à `https://inkcat.app/drive/`, et cette page rend le code à la liseuse, qui l'échange contre un jeton (PKCE),
+gardé dans `drives.json`. L'identifiant vient de `~/.config/kobo-os/google.mk` (`GOOGLE_ID = …`, `GOOGLE_SECRET = …`), hors du
+dépôt : sans lui, Google Drive n'est pas proposé. Essai sans Google : `INKCAT_GOOGLE=http://127.0.0.1:9000`, un faux Google.
 
 `mangas CHEMIN` lit un CBZ ou un dossier d'images d'où qu'il vienne (sous `Mangas/`, c'est la série locale).
 Plus tard : la remise en page des PDF.

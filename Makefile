@@ -8,6 +8,10 @@ BUILD ?= build
 MBEDTLS = third_party/mbedtls
 CFLAGS = -O2 -Wall -Wextra -g -iquote lib -iquote third_party/cjson -iquote third_party/miniz -isystem $(MBEDTLS)/include \
 	-isystem third_party/libwebp/src -isystem third_party
+# L'identifiant de Google Drive (apps/files/google.c), hors du dépôt : deux lignes, GOOGLE_ID = … et GOOGLE_SECRET = …
+-include $(HOME)/.config/kobo-os/google.mk
+$(BUILD)/bin/files: CFLAGS += $(if $(GOOGLE_ID),-DGOOGLE_ID='"$(strip $(GOOGLE_ID))"' -DGOOGLE_SECRET='"$(strip $(GOOGLE_SECRET))"')
+$(BUILD)/bin/files: $(wildcard $(HOME)/.config/kobo-os/google.mk) # refaite si l’identifiant change
 STRIP = # -s : sans les symboles, pour une version publiée (tools/release)
 LDLIBS = -lm -lpthread $(STRIP)
 

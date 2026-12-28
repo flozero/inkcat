@@ -82,13 +82,13 @@ static void url_decode(const char *in, char *out, size_t size) {
     out[n] = 0;
 }
 
-// Encode un chemin pour une adresse : tout sauf les lettres, les chiffres, - . _ ~ et /.
-static void url_encode_path(const char *in, char *out, size_t size) {
+// Encode pour une adresse : tout sauf les lettres, les chiffres et ceux de kept.
+static void encode(const char *in, char *out, size_t size, const char *kept) {
     static const char digits[] = "0123456789ABCDEF";
     size_t n = 0;
     for (; *in && n + 4 < size; in++) {
         unsigned char c = *in;
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("-._~/", c)) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr(kept, c)) {
             out[n++] = c;
         } else {
             out[n++] = '%';
@@ -97,6 +97,14 @@ static void url_encode_path(const char *in, char *out, size_t size) {
         }
     }
     out[n] = 0;
+}
+
+static void url_encode_path(const char *in, char *out, size_t size) {
+    encode(in, out, size, "-._~/");
+}
+
+void url_encode(const char *in, char *out, size_t size) {
+    encode(in, out, size, "-._~");
 }
 
 // « http://hôte:port » (origin) et le chemin (path, décodé) d'une adresse complète.
@@ -297,6 +305,7 @@ static void parse_multistatus(char *xml, const char *origin, const char *self, s
 // ---------------------------------------------------------------------------
 
 int dav_list(const struct drive *d, const char *url, struct items *out) {
+    if (d->token[0]) return google_list(d, out);
     dav_error[0] = 0;
     use_auth(d);
     struct net_response r;
@@ -323,7 +332,11 @@ int dav_list(const struct drive *d, const char *url, struct items *out) {
 int dav_download(const struct drive *d, const char *url, const char *path,
                  void (*progress)(long long done, long long total, void *arg), void *arg) {
     dav_error[0] = 0;
-    use_auth(d);
+    if (d->token[0]) {
+        if (google_auth(d) < 0) return -1;
+    } else {
+        use_auth(d);
+    }
     net_set_progress(progress, arg);
     net_set_timeout(30000);
     int status = net_get_file(url, path, MAX_DOWNLOAD);

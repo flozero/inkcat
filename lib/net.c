@@ -30,7 +30,7 @@
 
 static int timeout_ms = 15000;
 static char error[256];
-static char extra_header[1024]; // net_set_header, avec son retour à la ligne
+static char extra_header[2400]; // net_set_header, avec son retour à la ligne
 static void (*progress)(long long done, long long total, void *arg); // net_set_progress
 static void *progress_arg;
 static int stop; // net_stop

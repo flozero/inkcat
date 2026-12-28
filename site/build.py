@@ -162,12 +162,20 @@ def releases():
     found = []
     folder = PUBLIC / "releases"
     folder.mkdir()
-    for path in sorted(RELEASES.glob("inkcat-*.zip"), reverse=True): # la plus récente d'abord : la date est dans le nom
+    # Les stables d'abord, la plus récente en tête (la date est dans le nom), puis la beta si elle est plus récente.
+    stable = RELEASES / "stable"
+    stable = set(stable.read_text().split()) if stable.exists() else set()
+    newest = max(stable, default="")
+    paths = {path.name.removeprefix("inkcat-").removesuffix(".zip"): path for path in RELEASES.glob("inkcat-*.zip")}
+    betas = [version for version in paths if version not in stable and version > newest]
+    for version in sorted(stable & paths.keys(), reverse=True) + sorted(betas, reverse=True)[:1]:
+        path = paths[version]
         shutil.copy(path, folder)
         shutil.copy(f"{path}.sig", folder)
         with zipfile.ZipFile(path) as package:
             info = json.loads(package.read("info.json"))
-        found.append({"version": info["version"], "notes": info["notes"], "file": path.name, "size": path.stat().st_size})
+        found.append({"version": info["version"], "notes": info["notes"], "file": path.name, "size": path.stat().st_size,
+                      "beta": version not in stable})
     (folder / "list.json").write_text(json.dumps(found, ensure_ascii=False))
     for path in APPS.glob("inkcat-installer-*"):
         shutil.copy(path, folder)
@@ -181,6 +189,8 @@ def main():
     write("/404.html", page("Page not found, Inkcat", "This page does not exist.", source("404.html"), "home"))
     write("/install/", page("Install Inkcat", "Install Inkcat on a Kobo Libra Colour, from this page.", source("install.html"), "home"))
     write("/support/", page("Support Inkcat", "The goals of Inkcat: more Kobo readers, then another brand.", source("support.html"), "home"))
+    write("/drive/", page("Google Drive, Inkcat", "Sends the answer of Google to your eReader.", source("drive.html"), "home"))
+    write("/privacy/", page("Privacy, Inkcat", "What Inkcat does with your data: it stays on your eReader.", source("privacy.html"), "home"))
     script = PUBLIC / "install/package.js"
     script.write_text(script.read_text().replace("{{key}}", public_key()))
     releases()

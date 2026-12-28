@@ -696,7 +696,7 @@ static void server_stop(void) {
 
 static char url[64]; // « http://192.168.1.20 », vide sans wifi
 
-static void draw_qr(const char *text, struct ui_rect r) {
+void draw_qr(const char *text, struct ui_rect r) {
     uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(6)], temp[qrcodegen_BUFFER_LEN_FOR_VERSION(6)];
     if (!qrcodegen_encodeText(text, temp, qr, qrcodegen_Ecc_MEDIUM, 1, 6, qrcodegen_Mask_AUTO, 1)) return;
     int n = qrcodegen_getSize(qr), cell = r.w / (n + 4); // 2 modules blancs autour

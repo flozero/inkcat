@@ -1,4 +1,4 @@
-// Files : les fichiers de la liseuse et des drives (WebDAV).
+// Files : les fichiers de la liseuse et des drives (WebDAV, Google Drive).
 //   Les emplacements : « eReader » (la mémoire de la liseuse), « USB key » (branchée : lib/usb.h), chaque drive,
 //   « From phone » (envoyer par le wifi : receive.c), « Add drive ».
 //   Un dossier : les dossiers puis les fichiers, en pages ; toucher ouvre (un livre dans Books, un
@@ -74,9 +74,9 @@ static void draw(void) {
             }
             ui_row(row_rect(row), tr("On device"), space);
         }
-        else if (i <= drive_count) ui_row(row_rect(row), drives[i - 1].name, drives[i - 1].url);
+        else if (i <= drive_count) ui_row(row_rect(row), drives[i - 1].name, drives[i - 1].token[0] ? tr("The files you chose") : drives[i - 1].url);
         else if (i == drive_count + 1) ui_row(row_rect(row), tr("From phone"), tr("Send and organize files over Wi-Fi"));
-        else ui_row(row_rect(row), tr("Add drive"), tr("WebDAV: Nextcloud, a NAS, rclone…"));
+        else ui_row(row_rect(row), tr("Add drive"), google_available() ? tr("Google Drive, Nextcloud, a NAS…") : tr("WebDAV: Nextcloud, a NAS, rclone…"));
     }
     ui_pager(page, pages(), 0);
 }
@@ -86,6 +86,24 @@ static int row_at(int x, int y) {
         if (page * ROWS + row < row_count() && ui_inside(row_rect(row), x, y)) return row;
     }
     return -1;
+}
+
+static void open_google(void) {
+    struct drive d = *google_drive();
+    folder_screen(&d, "", d.name);
+}
+
+// « Add drive » : Google Drive (un seul), ou une adresse WebDAV.
+static void add_drive(void) {
+    if (google_available() && !google_drive()) {
+        struct ui_filter menu = {tr("Add drive"), {"Google Drive", "WebDAV"}, -1};
+        if (!ui_filter_menu(&menu, 1)) return;
+        if (menu.current == 0) {
+            if (google_screen()) open_google();
+            return;
+        }
+    }
+    drive_form(NULL);
 }
 
 static void open_row(int i) {
@@ -102,17 +120,18 @@ static void open_row(int i) {
     } else if (i == drive_count + 1) {
         receive_screen();
     } else {
-        drive_form(NULL);
+        add_drive();
     }
 }
 
-// Appui long sur un drive : Edit ou Remove.
+// Appui long sur un drive : Edit (Google Drive : choisir d'autres fichiers) ou Remove.
 static void drive_menu(int i) {
     struct drive *d = &drives[i - 1];
-    struct ui_filter menu = {d->name, {tr("Edit"), tr("Remove")}, -1};
+    struct ui_filter menu = {d->name, {d->token[0] ? tr("Choose files") : tr("Edit"), tr("Remove")}, -1};
     if (!ui_filter_menu(&menu, 1)) return;
     if (menu.current == 0) {
-        drive_form(d);
+        if (!d->token[0]) drive_form(d);
+        else if (google_screen()) open_google();
         return;
     }
     char question[200];

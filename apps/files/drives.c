@@ -36,6 +36,7 @@ void drives_load(void) {
         COPY(d->url, json_text(item, "url"));
         COPY(d->user, json_text(item, "user"));
         COPY(d->password, json_text(item, "password"));
+        COPY(d->token, json_text(item, "google"));
     }
     cJSON_Delete(root);
 }
@@ -49,6 +50,7 @@ void drives_save(void) {
         cJSON_AddStringToObject(item, "url", drives[i].url);
         cJSON_AddStringToObject(item, "user", drives[i].user);
         cJSON_AddStringToObject(item, "password", drives[i].password);
+        if (drives[i].token[0]) cJSON_AddStringToObject(item, "google", drives[i].token);
         cJSON_AddItemToArray(list, item);
     }
     char *json = cJSON_Print(root);

@@ -81,6 +81,11 @@ static void load(struct folder *f) {
         ui_message(tr("Loading…"));
         f->failed = dav_list(f->drive, f->where, &f->items) < 0;
         ui_message_hide();
+        struct item *choose = !f->failed && f->drive->token[0] ? items_add(&f->items) : NULL;
+        if (choose) {
+            choose->kind = KIND_CHOOSE;
+            snprintf(choose->name, sizeof choose->name, "%s", tr("Choose files"));
+        }
     } else if (list_local(f->where, &f->items) < 0) {
         snprintf(dav_error, sizeof dav_error, tr("Can't read this folder"));
         f->failed = 1;
@@ -89,13 +94,18 @@ static void load(struct folder *f) {
     if (f->page >= pages(f)) f->page = pages(f) - 1;
 }
 
+// Google Drive n'est plus connecté (l'accès a été retiré, ou n'a pas servi depuis longtemps).
+static int lost(const struct folder *f) {
+    return f->failed && f->drive && f->drive->token[0] && google_lost;
+}
+
 static void draw(struct folder *f) {
     ui_clear();
     ui_title_bar_filter(f->title, NULL);
     if (f->failed) {
         struct ui_rect r = {UI_MARGIN, LIST_TOP + 120, screen.width - 2 * UI_MARGIN, 200};
         ui_text_wrap(r, dav_error, UI_TEXT, 1, 3, BLACK);
-        ui_button(retry_rect(), tr("Retry"), UI_PLAIN);
+        ui_button(retry_rect(), lost(f) ? tr("Connect again") : tr("Retry"), UI_PLAIN);
         return;
     }
     if (f->items.count == 0) {
@@ -129,8 +139,19 @@ static void enter(struct folder *f, const struct item *it) {
     load(f); // il a pu changer (renommé, supprimé, ajouté ; sur un drive, par d'autres)
 }
 
+// Google Drive : choisir d'autres fichiers (ou se reconnecter), puis relire la liste.
+static void choose_files(struct folder *f) {
+    if (!google_screen()) return;
+    f->drive = google_drive(); // son nouvel accès
+    load(f);
+}
+
 // Ouvre ce qui a été touché. Rend ACTION_... (ce que l'écran doit faire ensuite).
 static int open_item(struct folder *f, const struct item *it) {
+    if (it->kind == KIND_CHOOSE) {
+        choose_files(f);
+        return ACTION_RELOAD;
+    }
     if (it->folder && it->kind == KIND_FOLDER) {
         enter(f, it);
         return ACTION_RELOAD;
@@ -172,7 +193,9 @@ void folder_screen(const struct drive *d, const char *where, const char *title) 
         int row = row_at(f, e.x, e.y);
         if (type == UI_LONG_PRESS && row >= 0) {
             struct item it = f->items.list[f->page * ROWS + row];
-            if (f->drive) {
+            if (it.kind == KIND_CHOOSE) {
+                next = open_item(f, &it);
+            } else if (f->drive) {
                 next = remote_actions(f->drive, &it, f->title);
             } else {
                 char path[1400];
@@ -193,7 +216,8 @@ void folder_screen(const struct drive *d, const char *where, const char *title) 
                     next = ACTION_RELOAD;
                 }
             } else if (f->failed && ui_inside(retry_rect(), e.x, e.y)) {
-                load(f);
+                if (lost(f)) choose_files(f);
+                else load(f);
                 next = ACTION_RELOAD;
             } else if (row >= 0) {
                 struct item it = f->items.list[f->page * ROWS + row];
