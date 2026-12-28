@@ -30,6 +30,7 @@ No. It adds backups, free books, a cloud, books read aloud and updates over Wi-F
 - The weather sends the position of your city to Open-Meteo, or the name you type to find it.
 - Manga talks to MangaDex, or to your server.
 - Backups, **Discover** and updates use your own server, if you have one.
+- Google Drive, if you connect it: the reader talks to Google directly, and sees only the files you choose. See [Privacy](/privacy/).
 - The clock is set at startup from `pool.ntp.org`.
 
 ## Is it made by Kobo?

@@ -17,7 +17,7 @@ Wi-Fi, the language, sleep, the apps to show, updates, backups, and the light.
 | Backup | Back up now, or restore. It needs the server |
 | Storage | The space your books, manga and audiobooks take |
 | SSH | For developers: open it, choose its password, and see the command to type on the computer |
-| Version | The version of Inkcat, and its [updates](/docs/updates/) |
+| Version | The version of Inkcat, its [updates](/docs/updates/), and the [beta versions](/docs/updates/#beta-versions) |
 
 ## The sleep picture
 

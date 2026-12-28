@@ -8,7 +8,7 @@ Read, highlight, look words up, and review them.
 | | |
 |---|---|
 | EPUB, FB2, MOBI | The text follows the size you choose |
-| PDF | Its own pages, or **Reflow**: the text laid out again at your size |
+| PDF | Its own pages, or **Reflow**: the text laid out again at your size. The reader asks the first time you open it. To change later: **Layout**, in the menu |
 | CBZ, XPS | Fixed pages |
 
 Copy your books to the reader over USB, or with [Files](/docs/files/). Inkcat finds them in any folder, except hidden ones. Text files (TXT) must be in the `Books` folder.

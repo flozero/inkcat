@@ -7,7 +7,8 @@ Put your books, mangas and audiobooks on the reader, then find them in their app
 |---|---|
 | [From a phone](#from-a-phone) | Over Wi-Fi, without a cable. The files go to the right place on their own |
 | [From a computer](#from-a-computer) | With the USB cable. The best way for many files |
-| [From a drive](#from-a-drive) | Google Drive, Nextcloud, a NAS or a USB key |
+| [Google Drive](#google-drive) | The files you choose on your phone |
+| [From a drive](#from-a-drive) | Nextcloud, a NAS or a USB key |
 
 [Books](/docs/books/), [Manga](/docs/manga/) and [Audio](/docs/audio/) can also find free ones on the internet: touch **Discover**.
 

@@ -11,7 +11,7 @@ draws straight to the screen.
 
 | | |
 |---|---|
-| **Books** | EPUB, PDF, MOBI, FB2: text size, search, highlights and notes with the pen, English-French dictionary |
+| **Books** | EPUB, PDF (its own pages, or the text at your size), MOBI, FB2: text size, search, highlights and notes with the pen, English-French dictionary |
 | **Words** | the words you looked up, to review |
 | **Manga** | MangaDex, a [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) server, or your own files; downloads to read offline |
 | **Audio** | audiobooks over Bluetooth, sleep timer |
@@ -21,7 +21,7 @@ draws straight to the screen.
 | **Weather**, **Calendar**, **Timer** | events with reminders, on the home and sleep screens |
 
 Inkcat drives every dot of the colour screen with its own sequences, learned with a camera
-([tools/ink](tools/ink)): sixteen greys in one pass, no flash between pages.
+([tools/ink](tools/ink)): sixteen greys, no flash between pages.
 
 Books bought from Kobo (DRM) cannot be opened.
 
