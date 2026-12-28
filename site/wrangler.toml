@@ -1,8 +1,10 @@
 # Le site de Inkcat : des fichiers statiques, sans code sur le serveur (Cloudflare Workers, « static assets »).
-# Pas encore en ligne. Le jour venu, d'ici : npx wrangler deploy
-# Le domaine se branche ensuite à la main (Workers > inkcat-site > Settings > Domains & Routes).
+# Pour le mettre en ligne, d'ici, après « tools/release package » et « tools/release installer » : npx wrangler deploy
 name = "inkcat-site"
 compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "inkcat.app", custom_domain = true }]
 
 [build]
 command = "python3 build.py"

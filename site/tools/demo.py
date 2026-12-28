@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw
 
 BOOKS = {  # le nom du fichier : son numéro chez Project Gutenberg
     "Alice's Adventures in Wonderland": 11, "The Adventures of Sherlock Holmes": 1661, "Frankenstein": 84,
-    "Moby Dick": 2701, "The Time Machine": 35, "The Wonderful Wizard of Oz": 55,
+    "The Time Machine": 35, "The Wonderful Wizard of Oz": 55,
 }
 NOW = int(time.time())
 DAY = 86400
