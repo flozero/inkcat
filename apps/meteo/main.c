@@ -9,9 +9,11 @@
 // Usage : ./run.sh apps/meteo (l'émulateur), ou la tuile « Weather » de l'accueil.
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "clock.h"
 #include "forecast.h"
 #include "lang.h"
 #include "weather_icons.h"
@@ -110,8 +112,8 @@ static void draw_hours(void) {
         if (i >= forecast.hour_count) break;
         const struct hour *h = &forecast.hours[i];
         struct ui_rect column = {UI_MARGIN + c * width, HOURS_TOP, width, 0};
-        char label[16], a[16];
-        snprintf(label, sizeof label, "%.5s", h->time + 11); // « 18:00 »
+        char label[CLOCK_TEXT], a[16];
+        clock_text(atoi(h->time + 11), 0, label, sizeof label);
         ui_text_center((struct ui_rect){column.x, HOURS_TOP, width, UI_TEXT_SMALL}, c == 0 ? tr("Now") : label,
                        UI_TEXT_SMALL, c == 0, BLACK);
         weather_icon(column.x + width / 2, HOURS_TOP + UI_TEXT_SMALL + 20 + HOUR_ICON / 2, HOUR_ICON, h->code, h->day);
@@ -169,14 +171,15 @@ static void draw_days(void) {
 
 // « Updated 18:07 », en bas.
 static void draw_updated(void) {
-    char text[64];
+    char text[64], clock[CLOCK_TEXT];
     struct tm t;
     localtime_r(&forecast.updated, &t);
-    snprintf(text, sizeof text, tr("Updated %02d:%02d"), t.tm_hour, t.tm_min);
+    clock_text(t.tm_hour, t.tm_min, clock, sizeof clock);
+    snprintf(text, sizeof text, tr("Updated %s"), clock);
     if (time(NULL) - forecast.updated > 20 * 3600) { // pas d'aujourd'hui : la date aussi
         static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "month|May", "Jun",
                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        snprintf(text, sizeof text, tr("Updated %s %d, %02d:%02d"), tr(months[t.tm_mon]), t.tm_mday, t.tm_hour, t.tm_min);
+        snprintf(text, sizeof text, tr("Updated %s %d, %s"), tr(months[t.tm_mon]), t.tm_mday, clock);
     }
     ui_text_center((struct ui_rect){0, screen.height - UI_MARGIN - UI_TEXT_SMALL, screen.width, UI_TEXT_SMALL}, text,
                    UI_TEXT_SMALL, 0, BLACK);

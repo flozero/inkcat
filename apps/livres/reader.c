@@ -11,6 +11,7 @@
 #include "annot.h"
 #include "bluetooth.h"
 #include "buttons.h"
+#include "clock.h"
 #include "cpu.h"
 #include "dict.h"
 #include "display.h"
@@ -192,8 +193,7 @@ static void draw_footer(void) {
     } else {
         snprintf(left, sizeof left, "%d / %d", r.loc.page + 1, doc_pages(0));
     }
-    time_t now = time(NULL);
-    strftime(clock, sizeof clock, "%H:%M", localtime(&now));
+    clock_text_at(time(NULL), clock, sizeof clock);
     int y = f.y + (FOOTER - FOOTER_TEXT) / 2 - 4;
     ui_text(UI_MARGIN, y, left, FOOTER_TEXT, 0, BLACK);
     ui_text(screen.width - UI_MARGIN - ui_text_width(clock, FOOTER_TEXT, 0), y, clock, FOOTER_TEXT, 0, BLACK);

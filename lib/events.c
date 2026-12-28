@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "alarm.h"
+#include "clock.h"
 #include "json_file.h"
 #include "lang.h"
 #include "paths.h"
@@ -87,19 +88,28 @@ static int save(void) {
     return result;
 }
 
+static void set_ring(struct event *e) {
+    e->ring = 0;
+    if (e->remind == EVENT_NO_REMINDER) return;
+    e->ring = at(e, e->minutes == EVENT_ALL_DAY ? EVENT_MORNING : e->minutes) - e->remind * 60LL;
+    if (e->ring <= time(NULL)) e->ring = 0; // déjà passé
+}
+
 int events_put(int index, const struct event *event) {
     events_read(NULL);
     if (index < 0 && count == EVENTS_MAX) { // plein : le plus vieux s'en va
         memmove(events, events + 1, (size_t)--count * sizeof *events);
     }
     struct event e = *event;
-    e.ring = 0;
-    if (e.remind != EVENT_NO_REMINDER) {
-        e.ring = at(&e, e.minutes == EVENT_ALL_DAY ? EVENT_MORNING : e.minutes) - e.remind * 60LL;
-        if (e.ring <= time(NULL)) e.ring = 0; // déjà passé
-    }
+    set_ring(&e);
     events[index < 0 ? count++ : index] = e;
     return save();
+}
+
+void events_zone_changed(void) {
+    if (!events_read(NULL)) return;
+    for (int i = 0; i < count; i++) set_ring(&events[i]);
+    save();
 }
 
 int events_remove(int index) {
@@ -136,17 +146,17 @@ const struct event *events_next(int days) {
 
 void event_time(const struct event *e, char *out, size_t size) {
     if (e->minutes == EVENT_ALL_DAY) snprintf(out, size, "%s", tr("All day"));
-    else snprintf(out, size, "%02d:%02d", e->minutes / 60, e->minutes % 60);
+    else clock_text(e->minutes / 60, e->minutes % 60, out, size);
 }
 
 void event_when(const struct event *e, char *out, size_t size) {
     int until = days_until(e);
-    char day[64];
+    char day[64], clock[CLOCK_TEXT];
     if (until == 0) snprintf(day, sizeof day, "%s", tr("Today"));
     else if (until == 1) snprintf(day, sizeof day, "%s", tr("Tomorrow"));
     else status_day(e->year, e->month, e->day, until < 0 || until > 6, day, sizeof day);
     if (e->minutes == EVENT_ALL_DAY) snprintf(out, size, "%s", day);
-    else snprintf(out, size, "%s, %02d:%02d", day, e->minutes / 60, e->minutes % 60);
+    else snprintf(out, size, "%s, %s", day, clock_text(e->minutes / 60, e->minutes % 60, clock, sizeof clock));
 }
 
 // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@
 
 #include "alarm.h"
 #include "buttons.h"
+#include "clock.h"
 #include "countdown.h"
 #include "display.h"
 #include "download_status.h"
@@ -211,12 +212,14 @@ static struct ui_rect clock_rect(void) { // l'heure et la date dessous
 
 // L'heure en grand et la date ; rend l'heure dessinée (pour ne redessiner qu'au changement).
 static void draw_clock(char *clock, int size) {
-    char date[64];
+    char date[64], large[CLOCK_TEXT];
     status_date(date, sizeof date, clock, size);
+    snprintf(large, sizeof large, "%s", clock);
+    large[strcspn(large, " ")] = 0; // sans AM ou PM : trop large
     struct ui_rect r = clock_rect();
     ui_fill(r, WHITE);
     int big = framed ? FRAMED_CLOCK : CLOCK_SIZE, gap = framed ? 0 : 40;
-    ui_text_center((struct ui_rect){r.x, r.y, r.w, big + gap}, clock, big, 1, BLACK);
+    ui_text_center((struct ui_rect){r.x, r.y, r.w, big + gap}, large, big, 1, BLACK);
     ui_text_center((struct ui_rect){r.x, r.y + big + (framed ? 0 : 60), r.w, UI_TEXT_TITLE}, date, UI_TEXT_TITLE, 0, BLACK);
 }
 
@@ -271,11 +274,10 @@ static int read_lines(char text[LINES][160]) {
     }
     long left = countdown_left_ms();
     if (left > 0) {
-        time_t end = time(NULL) + left / 1000;
-        struct tm t;
-        localtime_r(&end, &t);
+        char end[CLOCK_TEXT];
+        clock_text_at(time(NULL) + left / 1000, end, sizeof end);
         minutes_text(part, sizeof part, (left + 59999) / 60000);
-        snprintf(text[n++], 160, tr("Timer: %s left, ends at %02d:%02d"), part, t.tm_hour, t.tm_min);
+        snprintf(text[n++], 160, tr("Timer: %s left, ends at %s"), part, end);
     }
     struct stopwatch s;
     stopwatch_read(&s);

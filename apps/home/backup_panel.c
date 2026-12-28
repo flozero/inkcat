@@ -7,6 +7,7 @@
 
 #include "backup.h"
 #include "buttons.h"
+#include "clock.h"
 #include "lang.h"
 #include "paths.h"
 #include "storage.h"
@@ -23,11 +24,10 @@ static int same_day(struct tm a, struct tm b) {
 static char *date_text(time_t date, char *out, size_t size) {
     time_t now = time(NULL), before = now - 86400;
     struct tm then = *localtime(&date), today = *localtime(&now), yesterday = *localtime(&before);
-    const char *format = same_day(then, today)            ? tr("Today %H:%M")
-                         : same_day(then, yesterday)      ? tr("Yesterday %H:%M")
-                         : then.tm_year == today.tm_year ? "%b %-d, %H:%M"
-                                                          : "%b %-d %Y, %H:%M";
-    strftime(out, size, format, &then);
+    char day[32], clock[CLOCK_TEXT];
+    strftime(day, sizeof day, then.tm_year == today.tm_year ? "%b %-d," : "%b %-d %Y,", &then);
+    snprintf(out, size, "%s %s", same_day(then, today) ? tr("Today") : same_day(then, yesterday) ? tr("Yesterday") : day,
+             clock_text(then.tm_hour, then.tm_min, clock, sizeof clock));
     return out;
 }
 

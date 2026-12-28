@@ -26,6 +26,7 @@
 #include "backup_files.h"
 #include "backup_panel.h"
 #include "buttons.h"
+#include "date_screen.h"
 #include "display.h"
 #include "icons.h"
 #include "lang.h"
@@ -253,11 +254,11 @@ static void reading_screen(void) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings : le wifi, le réseau, la langue, la veille, le serveur, les apps, ce qui est automatique, la sauvegarde, la mémoire, le SSH, la version
+// Settings : le wifi, le réseau, la langue, l'heure, la veille, le serveur, les apps, ce qui est automatique, la sauvegarde, la mémoire, le SSH, la version
 // ---------------------------------------------------------------------------
 
 #define SETTINGS_TOP (UI_BAR_HEIGHT + UI_GAP)
-enum { ROW_WIFI, ROW_NETWORK, ROW_LANGUAGE, ROW_SLEEP, ROW_SERVER, ROW_APPS, ROW_AUTOMATIC, ROW_BACKUP, ROW_STORAGE, ROW_SSH, ROW_VERSION, SETTINGS_ROWS };
+enum { ROW_WIFI, ROW_NETWORK, ROW_LANGUAGE, ROW_DATE, ROW_SLEEP, ROW_SERVER, ROW_APPS, ROW_AUTOMATIC, ROW_BACKUP, ROW_STORAGE, ROW_SSH, ROW_VERSION, SETTINGS_ROWS };
 
 static struct ui_rect settings_row(int i) {
     return (struct ui_rect){UI_MARGIN, SETTINGS_TOP + i * UI_ROW_SMALL, screen.width - 2 * UI_MARGIN, UI_ROW_SMALL};
@@ -284,8 +285,8 @@ static void network_text(char *out, size_t size) {
 static void draw_setting(int i) {
     struct ui_rect r = settings_row(i);
     ui_fill(r, WHITE);
-    static const char *names[SETTINGS_ROWS] = {"Wi-Fi",  "Network",   "Language", "Sleep",   "Server",
-                                               "Apps",   "Automatic", "Backup",   "Storage", "SSH",    "Version"};
+    static const char *names[SETTINGS_ROWS] = {"Wi-Fi", "Network",   "Language", "Date and time", "Sleep", "Server",
+                                               "Apps",  "Automatic", "Backup",   "Storage",       "SSH",   "Version"};
     int middle = r.y + (r.h - UI_TEXT) / 2;
     ui_text(r.x, middle, tr(names[i]), UI_TEXT, 0, BLACK);
     char value[400] = "";
@@ -293,6 +294,7 @@ static void draw_setting(int i) {
     if (i == ROW_WIFI) ui_toggle(r, on);
     if (i == ROW_NETWORK && on) network_text(value, sizeof value);
     if (i == ROW_LANGUAGE) snprintf(value, sizeof value, "%s", lang_french() ? "Français" : "English");
+    if (i == ROW_DATE) date_screen_text(value, sizeof value);
     if (i == ROW_SERVER) server_text(value, sizeof value);
     if (i == ROW_SLEEP) sleep_screen_text(value, sizeof value);
     if (i == ROW_APPS) switches_text(SWITCHES_APPS, value, sizeof value);
@@ -340,14 +342,15 @@ static void edit_server(void) {
 
 // Les lignes qui ouvrent un écran : celle sous (x, y), 0 sinon. open_page l'ouvre, et rend 1 si on repart à l'accueil.
 static int page_at(int x, int y) {
-    static const int pages[] = {ROW_SLEEP, ROW_APPS, ROW_AUTOMATIC, ROW_STORAGE, ROW_SSH};
-    for (int i = 0; i < 5; i++) {
+    static const int pages[] = {ROW_DATE, ROW_SLEEP, ROW_APPS, ROW_AUTOMATIC, ROW_STORAGE, ROW_SSH};
+    for (int i = 0; i < 6; i++) {
         if (ui_inside(settings_row(pages[i]), x, y)) return pages[i];
     }
     return 0;
 }
 
 static int open_page(int row) {
+    if (row == ROW_DATE) return date_screen();
     if (row == ROW_SLEEP) return sleep_screen();
     if (row == ROW_STORAGE) return storage_screen();
     if (row == ROW_SSH) return ssh_screen();

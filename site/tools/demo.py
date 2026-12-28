@@ -237,6 +237,8 @@ def make_weather(root):
     temperature = [round(11 + 5 * math.sin((t.hour - 9) / 24 * math.tau)) for t in hours]
     here = datetime.now().hour
     write(root / "data/meteo/place.json", {"name": "Lisbon", "region": "Portugal", "latitude": 38.72, "longitude": -9.14})
+    # La ville sans son fuseau : screenshots.sh met l'heure des captures dans TZ.
+    write(root / "data/system/settings.json", {"timezone_city": "Lisbon"})
     write(root / "data/meteo/forecast.json", {
         "utc_offset_seconds": time.localtime().tm_gmtoff,
         "current": {"temperature_2m": temperature[here], "apparent_temperature": temperature[here] - 1, "weather_code": 2,

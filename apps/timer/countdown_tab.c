@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "clock.h"
 #include "countdown.h"
 #include "lang.h"
 #include "timer.h"
@@ -101,10 +102,9 @@ static void draw_running(void) {
     digits_draw(text);
     minutes_text(duration, sizeof duration, shown.total / 60);
     if (shown.end) {
-        time_t end = (time_t)(shown.end / 1000);
-        struct tm t;
-        localtime_r(&end, &t);
-        snprintf(text, sizeof text, tr("%s timer, ends at %02d:%02d"), duration, t.tm_hour, t.tm_min);
+        char end[CLOCK_TEXT];
+        clock_text_at((time_t)(shown.end / 1000), end, sizeof end);
+        snprintf(text, sizeof text, tr("%s timer, ends at %s"), duration, end);
     } else {
         snprintf(text, sizeof text, tr("%s timer, paused"), duration);
     }

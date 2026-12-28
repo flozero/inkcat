@@ -21,6 +21,8 @@ int events_read(const struct event **list);
 // Ajoute event (index -1), ou remplace celui d'index ; son rappel est remis. events_remove l'enlève. 0 si ok, -1 sinon.
 int events_put(int index, const struct event *event);
 int events_remove(int index);
+// Le fuseau a changé : les rappels sonnent à la même heure, dans le nouveau.
+void events_zone_changed(void);
 
 // Le prochain, d'ici days jours (1 : aujourd'hui). Un événement à une heure est passé une heure après. NULL si aucun.
 const struct event *events_next(int days);

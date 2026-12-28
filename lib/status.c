@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "clock.h"
 #include "lang.h"
 #include "settings.h"
 #include "timing.h"
@@ -29,9 +30,9 @@ void status_day(int year, int month, int day, int full, char *out, size_t size) 
 void status_date(char *date, int date_size, char *clock, int clock_size) {
     time_t now = time(NULL);
     struct tm t;
-    localtime_r(&now, &t); // le fuseau : /etc/localtime (Toronto sur la liseuse)
+    localtime_r(&now, &t);
     status_day(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, 1, date, (size_t)date_size);
-    snprintf(clock, clock_size, "%02d:%02d", t.tm_hour, t.tm_min);
+    clock_text(t.tm_hour, t.tm_min, clock, (size_t)clock_size);
 }
 
 int status_ms_to_next_minute(void) {

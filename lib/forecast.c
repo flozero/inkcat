@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "cJSON.h"
+#include "clock.h"
 #include "net.h"
 #include "paths.h"
 #include "json_file.h"
@@ -105,6 +106,7 @@ int place_search(const char *name, struct place *results, int max) {
         if (count == max) break;
         struct place *p = &results[count++];
         COPY(p->name, json_text(item, "name"));
+        COPY(p->timezone, json_text(item, "timezone"));
         // « Ontario, Canada » : la région et le pays, s'ils sont là.
         const char *admin = json_text(item, "admin1"), *country = json_text(item, "country");
         snprintf(p->region, sizeof p->region, "%s%s%s", admin, admin[0] && country[0] ? ", " : "", country);
@@ -116,14 +118,8 @@ int place_search(const char *name, struct place *results, int max) {
 }
 
 int place_default(struct place *p) {
-    char zone[256];
-    ssize_t n = readlink("/etc/localtime", zone, sizeof zone - 1);
-    if (n <= 0) return 0;
-    zone[n] = 0;
-    // « …/America/Toronto » → « Toronto », « New_York » → « New York ».
-    char *city = strrchr(zone, '/');
-    city = city ? city + 1 : zone;
-    for (char *c = city; *c; c++) *c = *c == '_' ? ' ' : *c;
+    char city[96];
+    clock_zone_city(city, sizeof city);
     int found = city[0] ? place_search(city, p, 1) : 0;
     if (found == 1) place_save(p);
     return found;

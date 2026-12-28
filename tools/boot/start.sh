@@ -156,10 +156,12 @@ watches_start() {
     RESCUE=$!
     trial_watch &
     TRIAL_WATCH=$!
+    clock_watch &
+    CLOCK_WATCH=$!
 }
 
 watches_stop() {
-    kill $WIFI_WATCH $LED_WATCH $KEY_WATCH $RESCUE $TRIAL_WATCH 2>/dev/null
+    kill $WIFI_WATCH $LED_WATCH $KEY_WATCH $RESCUE $TRIAL_WATCH $CLOCK_WATCH 2>/dev/null
     killall -q update backup mangas media # en fond, ils écrivent peut-être sur la mémoire (mangas, media : les téléchargements)
 }
 
@@ -298,12 +300,15 @@ clock_sync() {
         sync
         reboot
     fi
-    if timeout 30 ntpd -n -q -p pool.ntp.org > /dev/null 2>&1; then
-        hwclock -w -u
-        log "heure réglée par NTP"
-    else
-        log "NTP : pas de réponse"
-    fi
+    if sh clock.sh; then log "heure réglée par NTP"; else log "NTP : pas de réponse"; fi
+}
+
+# Le wifi est venu plus tard (choisi à la main, la première fois) : on essaie chaque minute, jusqu'à être à l'heure.
+clock_watch() {
+    while [ ! -e /tmp/kobo-os-clock ]; do
+        sleep 60
+        [ -n "$(address)" ] && [ ! -e /tmp/kobo-os-clock ] && sh clock.sh && log "heure réglée par NTP"
+    done
 }
 
 # Les scripts udev de Kobo (/usr/local/Kobo/udev/bat, ac, usb…) écrivent chaque événement matériel

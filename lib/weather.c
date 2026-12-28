@@ -157,7 +157,7 @@ int weather_refresh_wait(int ms) {
 // Le choix de la ville
 // ---------------------------------------------------------------------------
 
-int weather_choose_city(struct place *p) {
+int weather_find_city(struct place *p) {
     char name[96] = "";
     if (!ui_keyboard(tr("City"), name, sizeof name) || !name[0]) return -1;
     ui_message(tr("Searching…"));
@@ -184,11 +184,17 @@ int weather_choose_city(struct place *p) {
         for (int i = 0; i < count; i++) {
             if (!ui_inside(rows[i], e.x, e.y)) continue;
             *p = results[i];
-            place_save(p);
-            forecast_forget();
             return 1;
         }
     }
+}
+
+int weather_choose_city(struct place *p) {
+    int chosen = weather_find_city(p);
+    if (chosen != 1) return chosen;
+    place_save(p);
+    forecast_forget();
+    return 1;
 }
 
 // ---------------------------------------------------------------------------

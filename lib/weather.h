@@ -43,6 +43,8 @@ int weather_refresh_wait(int ms);
 // choisie (gardée, les anciennes prévisions oubliées), 0 si on est revenu de la liste (l'écran est à
 // redessiner), -1 si rien n'a bougé (l'écran est comme avant).
 int weather_choose_city(struct place *p);
+// La même chose, sans rien garder (le fuseau, dans Settings → Date and time).
+int weather_find_city(struct place *p);
 
 // Une ligne, centrée dans r : l'icône, la température, puis « Cloudy · H 5° L −2° · Toronto ».
 void weather_draw_line(struct ui_rect r, const struct place *p, const struct forecast *f);

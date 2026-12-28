@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "buttons.h"
+#include "clock.h"
 #include "display.h"
 #include "lang.h"
 #include "paths.h"
@@ -45,6 +46,7 @@ struct ui_rect ui_clip(struct ui_rect r) {
 }
 
 int ui_open(void) {
+    clock_zone_apply();
     if (screen_open() < 0 || touch_open() < 0) return -1;
     buttons_open(); // sans les boutons, le tactile suffit
     char path[512];

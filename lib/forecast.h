@@ -9,6 +9,7 @@ struct place {
     char name[96];    // « Toronto »
     char region[160]; // « Ontario, Canada »
     double latitude, longitude;
+    char timezone[64]; // « America/Toronto » ; rempli par place_search seulement
 };
 
 #define HOURS_MAX 48
@@ -38,7 +39,7 @@ struct forecast {
 // La ville gardée : 1 si elle existe, 0 sinon.
 int place_load(struct place *p);
 void place_save(const struct place *p);
-// La ville par défaut : le fuseau de la liseuse (/etc/localtime → America/Toronto → « Toronto »).
+// La ville par défaut : le fuseau de la liseuse (lib/clock.h : « Toronto »).
 // 1 si trouvée (et gardée), 0 sinon, -1 sans réseau.
 int place_default(struct place *p);
 

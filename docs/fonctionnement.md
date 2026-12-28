@@ -201,6 +201,14 @@ Un ordinateur garde jusqu'à 45 s ce qu'il a à écrire : la Kobo partie avant, 
 - `sums` (`tools/release package`) liste les fichiers d'une version : une copie coupée est abandonnée (`start.sh`, `install.sh`) ;
 - « Disconnect » attend 45 s sans écriture du PC, et la page web attend 50 s avant de dire d'éjecter.
 
+## L'heure
+
+Settings → Date and time (`lib/clock.c`). Le fuseau est dans nos réglages (`"timezone"`), pas dans `/etc/localtime` : une
+remise à zéro de Kobo l'efface, et rien n'est à changer dans le système. `ui_open` le met dans `TZ`, pour l'app et celles
+qu'elle lance. La ville se cherche chez Open-Meteo, comme pour la météo ; les fichiers des fuseaux sont ceux de Kobo.
+`clock.sh` met à l'heure par NTP : au démarrage, puis chaque minute tant que le wifi n'est pas venu. Une heure s'affiche
+toujours avec `clock_text` (16:47 ou 4:47 PM) ; dans les fichiers, elle reste sur 24 h.
+
 ## La langue (lib/lang, lib/french.c)
 
 Settings → Language : anglais ou français (`"language"` dans `data/system/settings.json`). Un texte s'écrit en anglais, dans

@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "buttons.h"
+#include "clock.h"
 #include "lang.h"
 #include "screens.h"
 #include "status.h"
@@ -21,8 +22,14 @@ static struct ui_rect row_rect(int row) {
 }
 
 static const char *remind_text(const struct event *e) {
+    static char morning[48];
+    char clock[CLOCK_TEXT];
     if (e->remind == EVENT_NO_REMINDER) return "";
-    if (e->remind == 0) return e->minutes == EVENT_ALL_DAY ? tr(" · reminder at 9:00") : tr(" · reminder");
+    if (e->remind == 0 && e->minutes == EVENT_ALL_DAY) {
+        snprintf(morning, sizeof morning, tr(" · reminder at %s"), clock_text(EVENT_MORNING / 60, 0, clock, sizeof clock));
+        return morning;
+    }
+    if (e->remind == 0) return tr(" · reminder");
     if (e->remind == 15) return tr(" · reminder 15 min before");
     if (e->remind == 60) return tr(" · reminder 1 hour before");
     return tr(" · reminder 1 day before");

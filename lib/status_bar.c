@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "clock.h"
 #include "countdown.h"
 #include "display.h"
 #include "download_status.h"
@@ -221,7 +222,7 @@ static struct ui_rect clock_rect(void) {
 // Le fond noir de l'heure touchée ou ouverte : la largeur de « 00:00 », pour qu'il ne bouge pas d'une minute à l'autre.
 static struct ui_rect clock_back(void) {
     struct ui_rect r = clock_rect();
-    r.w = ui_text_width("00:00", UI_TEXT, 1);
+    r.w = ui_text_width(clock_12() ? "00:00 PM" : "00:00", UI_TEXT, 1);
     return ui_inset(r, -12);
 }
 

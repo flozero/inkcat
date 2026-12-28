@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "alarm.h"
+#include "clock.h"
 #include "json_file.h"
 #include "lang.h"
 #include "paths.h"
@@ -97,10 +98,9 @@ int countdown_ring(void) {
     minutes_text(duration, sizeof duration, done.total / 60);
     snprintf(text, sizeof text, tr("%s timer"), duration);
     if (clock_ms() - done.end > 60000) { // elle sonne en retard (la liseuse était éteinte) : l'heure de fin
-        time_t end = (time_t)(done.end / 1000);
-        struct tm t;
-        localtime_r(&end, &t);
-        snprintf(text, sizeof text, tr("%s timer, ended at %02d:%02d"), duration, t.tm_hour, t.tm_min);
+        char end[CLOCK_TEXT];
+        clock_text_at((time_t)(done.end / 1000), end, sizeof end);
+        snprintf(text, sizeof text, tr("%s timer, ended at %s"), duration, end);
     }
     if (alarm_window(tr("Time's up"), text, tr("+5 min"))) countdown_start(SNOOZE_S);
     return 1;

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <time.h>
 
+#include "clock.h"
 #include "lang.h"
 #include "screens.h"
 #include "status.h"
@@ -72,7 +73,8 @@ static void draw_line(int row, const char *name) {
 static void draw_time(void) {
     ui_fill(TIME_RECT, WHITE);
     if (event.minutes == EVENT_ALL_DAY) return;
-    int values[] = {event.minutes / 60, event.minutes % 60};
+    int hour = event.minutes / 60, values[] = {hour, event.minutes % 60};
+    if (clock_12()) values[HOURS] = hour % 12 ? hour % 12 : 12;
     for (int which = HOURS; which <= MINUTES; which++) {
         char text[8];
         snprintf(text, sizeof text, "%02d", values[which]);
@@ -82,6 +84,7 @@ static void draw_time(void) {
     }
     struct ui_rect r = number_rect(HOURS);
     ui_text_center((struct ui_rect){screen.width / 2 - 60, r.y - 16, 120, r.h}, ":", NUMBER_SIZE, 1, BLACK);
+    if (clock_12()) ui_text_center((struct ui_rect){screen.width / 2 - 60, step_rect(HOURS, -1).y, 120, UI_BUTTON_HEIGHT}, hour < 12 ? "AM" : "PM", UI_TEXT, 1, BLACK);
 }
 
 static void draw(int index) {
@@ -110,7 +113,9 @@ static void draw(int index) {
     for (int i = 0; i < REMINDERS; i++) {
         if (!reminder_shown(i)) continue;
         int morning = event.minutes == EVENT_ALL_DAY && reminders[i] == 0;
-        ui_option(reminder_rect(i), morning ? tr("At 9:00") : tr(reminder_names[i]), event.remind == reminders[i]);
+        char clock[CLOCK_TEXT], at[32];
+        snprintf(at, sizeof at, tr("At %s"), clock_text(EVENT_MORNING / 60, 0, clock, sizeof clock));
+        ui_option(reminder_rect(i), morning ? at : tr(reminder_names[i]), event.remind == reminders[i]);
     }
     if (index >= 0) ui_button(delete_rect(), tr("Delete"), UI_PLAIN);
 }

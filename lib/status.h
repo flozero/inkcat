@@ -2,10 +2,10 @@
 #pragma once
 #include <stddef.h>
 
-// La date et l'heure, en anglais : « Saturday, December 19 » et « 16:47 ».
 // Un jour : « Saturday, December 19 » (full), ou « Saturday ». month : 1 à 12.
 void status_day(int year, int month, int day, int full, char *out, size_t size);
 
+// La date et l'heure : « Saturday, December 19 » et « 16:47 » (ou « 4:47 PM », lib/clock.h).
 void status_date(char *date, int date_size, char *clock, int clock_size);
 // Les millisecondes jusqu'à la prochaine minute (pour mettre l'horloge à jour).
 int status_ms_to_next_minute(void);

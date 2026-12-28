@@ -86,10 +86,10 @@ app home; shot home
 tap 170 440; shot reading; stop
 app home; tap 736 68; shot control; stop
 app home; tap 1110 440; shot settings
-tap 400 820; shot apps; stop
+tap 400 924; shot apps; stop
 app home; ctl press power; sleep 2; shot sleep; stop
 kept=$(cat "$WORK/build/data/system/settings.json" 2> /dev/null || echo '{}')
-app home; tap 1110 440 600 612 480 716; shot sleep-choice; stop
+app home; tap 1110 440 600 716 480 716; shot sleep-choice; stop
 app home; ctl press power; sleep 2; shot sleep-picture; stop
 echo "$kept" > "$WORK/build/data/system/settings.json"
 

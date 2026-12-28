@@ -139,7 +139,7 @@ cut_everywhere() { # l'essai, la version attendue à la fin, celle dans previous
     done
 }
 
-for script in "$BOOT" "$(dirname "$BOOT")"/start.sh "$(dirname "$BOOT")"/wifi.sh "$(dirname "$BOOT")"/bt.sh "$(dirname "$BOOT")"/ssh.sh; do
+for script in "$BOOT" "$(dirname "$BOOT")"/start.sh "$(dirname "$BOOT")"/wifi.sh "$(dirname "$BOOT")"/bt.sh "$(dirname "$BOOT")"/clock.sh "$(dirname "$BOOT")"/ssh.sh; do
     $SHELL_COMMAND -n "$script" || failed=1
 done
 

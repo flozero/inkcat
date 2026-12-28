@@ -9,6 +9,7 @@ Wi-Fi, the language, sleep, the apps to show, updates, backups, and the light.
 |---|---|
 | Wi-Fi, Network | Turn Wi-Fi on or off, and see the network and the address of the reader |
 | Language | English or French. In French, the keyboard is AZERTY |
+| Date and time | Your time zone, 16:47 or 4:47 PM, and setting the time from the internet |
 | Sleep | When the reader sleeps on its own, and [the picture](#the-sleep-picture) it shows |
 | Server | The address of your [server](/docs/server/), if you have one |
 | Apps | Turn off the apps you don't use, weather included. Their data stays |
