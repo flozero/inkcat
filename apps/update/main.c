@@ -25,6 +25,7 @@
 #include "paths.h"
 #include "release.h"
 #include "server.h"
+#include "settings.h"
 #include "storage.h"
 #include "update.h"
 
@@ -207,11 +208,19 @@ static int take(const char *text, const cJSON *release, int force) {
     return prepare_all(release);
 }
 
+// Le canal : les versions stables, ou aussi les beta (Settings → Version). Une beta devient stable sans changer.
+static int beta(void) {
+    cJSON *settings = settings_read();
+    int on = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(settings, UPDATE_BETA));
+    cJSON_Delete(settings);
+    return on;
+}
+
 static int check(int force) {
     say(tr("Checking…"));
     if (server_address(base, sizeof base, auth, sizeof auth) < 0) return fail(tr("No server: set its address in Settings"));
     struct net_response response;
-    int result = get("release", RELEASE_MAX, &response);
+    int result = get(beta() ? "beta" : "release", RELEASE_MAX, &response);
     if (result == 0) {
         cJSON *release = release_open(response.body);
         result = release ? take(response.body, release, force) : fail(tr("This update is not signed by us"));

@@ -87,7 +87,7 @@ async function refresh() {
     find("#problem").textContent = error.message;
   }
   find("#problem").hidden = releases.length > 0;
-  find("#version").replaceChildren(...releases.map((r, i) => new Option(versionName(r.version) + (i === 0 ? " (latest)" : ""), r.version)));
+  find("#version").replaceChildren(...releases.map((r, i) => new Option(versionName(r.version) + (r.beta ? " (beta)" : i === 0 ? " (latest)" : ""), r.version)));
   showReady();
 }
 

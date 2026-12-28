@@ -14,6 +14,7 @@
 #include "cJSON.h"
 
 #define UPDATE_VERSION_SIZE 64
+#define UPDATE_BETA "update_beta" // data/system/settings.json : true pour recevoir aussi les versions beta
 
 // Écrit « racine/update/nom » dans out et rend out.
 char *update_path(char *out, size_t size, const char *name);

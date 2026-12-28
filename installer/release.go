@@ -34,6 +34,7 @@ type release struct {
 	Notes   string `json:"notes"`
 	File    string `json:"file"`
 	Size    int64  `json:"size"`
+	Beta    bool   `json:"beta"`
 }
 
 var client = &http.Client{Timeout: 10 * time.Minute}

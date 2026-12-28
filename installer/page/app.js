@@ -52,7 +52,7 @@ function showReady(s) {
   const names = list.map((r) => r.version).join();
   if (select.dataset.names !== names) {
     select.dataset.names = names;
-    select.replaceChildren(...list.map((r, i) => new Option(versionName(r.version, list) + (i === 0 ? " (latest)" : ""), r.version)));
+    select.replaceChildren(...list.map((r, i) => new Option(versionName(r.version, list) + (r.beta ? " (beta)" : i === 0 ? " (latest)" : ""), r.version)));
   }
   const chosen = list.find((r) => r.version === select.value);
   find("#notes").textContent = chosen ? chosen.notes : "";

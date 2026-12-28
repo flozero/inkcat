@@ -112,7 +112,7 @@ void version_text(char *out, size_t size) {
 
 struct window {
     int kind;
-    struct ui_rect box, area, notes, left, action;
+    struct ui_rect box, area, notes, beta, left, action; // beta : sans hauteur dans la fenêtre d'une offre
     char current[UPDATE_VERSION_SIZE], previous[UPDATE_VERSION_SIZE];
     char status[128]; // sous le titre
     int state, busy;
@@ -120,12 +120,14 @@ struct window {
 
 static struct window layout(int kind) {
     struct window w = {.kind = kind};
-    int height = UI_PAD + UI_TEXT_TITLE + UI_TEXT + 2 * UI_GAP + NOTES_HEIGHT + UI_GAP + UI_BUTTON_HEIGHT + UI_PAD;
+    int beta = kind == VERSION_OFFER ? 0 : UI_ROW_SMALL;
+    int height = UI_PAD + UI_TEXT_TITLE + UI_TEXT + 2 * UI_GAP + NOTES_HEIGHT + beta + UI_GAP + UI_BUTTON_HEIGHT + UI_PAD;
     w.box = (struct ui_rect){UI_MODAL_SIDE, (screen.height - height) / 2, UI_MODAL_WIDTH, height};
     w.area = (struct ui_rect){w.box.x, w.box.y, w.box.w + UI_SHADOW, w.box.h + UI_SHADOW};
     int x = w.box.x + UI_PAD, width = w.box.w - 2 * UI_PAD, half = (width - UI_GAP) / 2;
     int buttons = w.box.y + w.box.h - UI_PAD - UI_BUTTON_HEIGHT;
-    w.notes = (struct ui_rect){x, buttons - UI_GAP - NOTES_HEIGHT, width, NOTES_HEIGHT};
+    w.beta = (struct ui_rect){x, buttons - UI_GAP - beta, width, beta};
+    w.notes = (struct ui_rect){x, w.beta.y - NOTES_HEIGHT, width, NOTES_HEIGHT};
     w.left = (struct ui_rect){x, buttons, half, UI_BUTTON_HEIGHT};
     w.action = (struct ui_rect){x + half + UI_GAP, buttons, half, UI_BUTTON_HEIGHT};
     update_current(w.current);
@@ -158,12 +160,23 @@ static void draw_notes(const struct window *w) {
     cJSON_Delete(release);
 }
 
+static int beta_on(void) {
+    cJSON *settings = settings_read();
+    int on = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(settings, UPDATE_BETA));
+    cJSON_Delete(settings);
+    return on;
+}
+
 static void draw(const struct window *w) {
     ui_modal(w->box);
     char title[UPDATE_VERSION_SIZE + 16];
     snprintf(title, sizeof title, tr("Version %s"), w->current);
     ui_modal_header(w->box, w->kind == VERSION_OFFER ? tr("Update available") : title, w->status, 0);
     draw_notes(w);
+    if (w->beta.h) {
+        ui_text(w->beta.x, w->beta.y + (w->beta.h - UI_TEXT) / 2, tr("Beta versions"), UI_TEXT, 1, BLACK);
+        ui_toggle(w->beta, beta_on());
+    }
     if (w->kind == VERSION_OFFER) {
         ui_button(w->left, tr("Later"), UI_PLAIN);
     } else if (w->previous[0]) {
@@ -211,6 +224,12 @@ void version_window(int kind) {
             if (left && kind == VERSION_OFFER) break; // Later
             if (w.busy) continue;
             if (left && w.previous[0]) go_back(&w);
+            if (w.beta.h && ui_inside(w.beta, e.x, e.y)) { // l'autre canal : regarder tout de suite ce qu'il propose
+                settings_set_bool(UPDATE_BETA, !beta_on());
+                draw(&w);
+                ui_show(w.box);
+                if (!update_is_dev(w.current)) start_check(0), asked = 1;
+            }
             if (ui_inside(w.action, e.x, e.y)) {
                 if (w.state == UPDATE_READY) restart_with("install", tr("Installing, then restarting…"));
                 else start_check(update_is_dev(w.current)), asked = 1;

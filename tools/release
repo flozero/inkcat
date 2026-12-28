@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Publier une version de kobo-os (voir le README, « Mises à jour »).
 
-  tools/release publish NOTES tout, d'ici : les essais de l'installation, build, sign (avec la clé de ce PC), l'envoi.
-                              Le commit doit être poussé sur main
+  tools/release publish NOTES une beta, tout d'ici : les essais de l'installation, build, sign (avec la clé de ce PC), l'envoi,
+                              et son paquet pour le site. Le commit doit être poussé sur main. La toute première : --first, elle est stable
+  tools/release promote       la beta devient la version stable : les mêmes fichiers, rien n'est recompilé
   tools/release key           crée la paire de clés, une seule fois : la publique dans apps/update/key.h (à commiter),
                               la privée dans ~/.config/kobo-os/update-key.pem (jamais dans le dépôt)
   tools/release build NOTES   compile et range les fichiers dans server/releases/public, la liste dans build/release.json
@@ -32,7 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KEY_HEADER = ROOT / "apps/update/key.h"
 PRIVATE_KEY = Path.home() / ".config/kobo-os/update-key.pem"
-PUBLIC = ROOT / "server/releases/public"
+PUBLIC = ROOT / "server/releases/public"  # release (la stable), beta, et files/ : leurs fichiers
+PACKAGES = ROOT / "build/package"  # les paquets du site ; stable : les versions qui le sont, une par ligne
 MANIFEST = ROOT / "build/release.json"
 MAX_SIZE = 25 << 20  # la limite d'un fichier statique chez Cloudflare
 
@@ -109,8 +111,7 @@ def build(notes):
     contents = {path: source.read_bytes() for path, source in sorted(sources().items())}
     contents["version"] = f"{name}\n".encode()
 
-    shutil.rmtree(PUBLIC, ignore_errors=True)
-    (PUBLIC / "files").mkdir(parents=True)
+    (PUBLIC / "files").mkdir(parents=True, exist_ok=True)  # la stable et ses fichiers y restent
     files, total = [], 0
     for path, data in contents.items():
         packed, sha256 = zlib.compress(data, 9), hashlib.sha256(data).hexdigest()
@@ -133,8 +134,41 @@ def sign():
         Path(folder, "public.pem").write_text(public_key())
         Path(folder, "signature").write_bytes(signature)
         run("openssl", "dgst", "-sha256", "-verify", f"{folder}/public.pem", "-signature", f"{folder}/signature", str(MANIFEST))
-    (PUBLIC / "release").write_bytes(base64.b64encode(signature) + b"\n" + MANIFEST.read_bytes())
-    print("signée : server/releases/public/release")
+    (PUBLIC / "beta").write_bytes(base64.b64encode(signature) + b"\n" + MANIFEST.read_bytes())
+    print("signée : server/releases/public/beta")
+
+
+def published(channel):
+    """La liste d'un canal (« release » : la stable, ou « beta »), None sans."""
+    path = PUBLIC / channel
+    return json.loads(path.read_bytes().split(b"\n", 1)[1]) if path.exists() else None
+
+
+def deploy():
+    """Envoie les deux canaux, sans les fichiers dont aucun n'a plus besoin."""
+    used = {file["sha256"] for channel in ("release", "beta") for file in (published(channel) or {"files": []})["files"]}
+    here = {path.name for path in (PUBLIC / "files").iterdir()}
+    if used - here:
+        sys.exit(f"il manque des fichiers dans server/releases/public/files : {', '.join(sorted(used - here))}")
+    for name in here - used:
+        (PUBLIC / "files" / name).unlink()
+    server = ROOT / "server"
+    if not (server / "node_modules").exists():
+        subprocess.run(["npm", "ci"], check=True, cwd=server)
+    subprocess.run(["npx", "wrangler", "deploy", "-c", "releases/wrangler.toml"], check=True, cwd=server)
+
+
+def stable_packages():
+    path = PACKAGES / "stable"
+    return path.read_text().split() if path.exists() else []
+
+
+def mark_stable(name):
+    """Le site garde deux stables : celle-ci et celle d'avant."""
+    (PUBLIC / "release").write_bytes((PUBLIC / "beta").read_bytes())
+    PACKAGES.mkdir(parents=True, exist_ok=True)
+    keep = sorted({*stable_packages(), name}, reverse=True)[:2]
+    (PACKAGES / "stable").write_text("\n".join(keep) + "\n")
 
 
 def kobo_root(path):
@@ -162,9 +196,11 @@ def package(notes):
     dirty = run("git", "status", "--porcelain")
     compile_all()
     name = ("dev-" if dirty else "") + version()
-    folder = ROOT / "build/package"
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
+    folder = PACKAGES
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("inkcat-*.zip*"):  # les betas d'avant, les essais, les stables trop vieilles
+        if not any(old.name.startswith(f"inkcat-{kept}.zip") for kept in stable_packages()):
+            old.unlink()
     kobo_root(folder / "KoboRoot.tgz")
     out = folder / f"inkcat-{name}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as package:
@@ -240,15 +276,31 @@ def publish(notes):
     if not PRIVATE_KEY.exists():
         sys.exit(f"la clé privée manque : {PRIVATE_KEY}")
     subprocess.run([ROOT / "tools/boot/test-update.sh"], check=True, stdout=subprocess.DEVNULL)
+    first = "--first" in sys.argv
+    if not published("release") and not first:
+        sys.exit("pas de version stable dans server/releases/public : l'envoi effacerait celle du serveur. "
+                 "S'il n'y en a encore jamais eu : tools/release publish NOTES --first")
     build(notes)
     os.environ["UPDATE_PRIVATE_KEY"] = PRIVATE_KEY.read_text()
     sign()
+    package(notes)
     del os.environ["UPDATE_PRIVATE_KEY"]
-    server = ROOT / "server"
-    if not (server / "node_modules").exists():
-        subprocess.run(["npm", "ci"], check=True, cwd=server)
-    subprocess.run(["npx", "wrangler", "deploy", "-c", "releases/wrangler.toml"], check=True, cwd=server)
-    print("publiée")
+    name = published("beta")["version"]
+    if first:
+        mark_stable(name)
+    deploy()
+    print(f"{name} publiée, {'stable' if first else 'en beta'}. Le site la propose après : cd site && npx wrangler deploy")
+
+
+def promote():
+    beta, stable = published("beta"), published("release")
+    if not beta or not stable:
+        sys.exit("il faut une beta et une stable dans server/releases/public (celles publiées d'ici)")
+    if beta["version"] <= stable["version"]:
+        sys.exit(f"la beta est déjà la stable : {stable['version']}")
+    mark_stable(beta["version"])
+    deploy()
+    print(f"{beta['version']} est la version stable. Le site la propose après : cd site && npx wrangler deploy")
 
 
 command = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -262,6 +314,8 @@ elif command == "installer":
     installer()
 elif command == "sign":
     sign()
+elif command == "promote":
+    promote()
 elif command == "publish":
     publish(sys.argv[2] if len(sys.argv) > 2 else "")
 else:
