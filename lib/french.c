@@ -436,6 +436,8 @@ const struct translation french[] = {
     {"Fill width", "Largeur"},
     {"Original", "Original"},
     {"Reflow", "Adapté"},
+    {"Reflow this PDF?", "Adapter ce PDF à l'écran ?"},
+    {"The text is laid out again for this screen, at the size you choose, like an EPUB. Tables and columns may move. To change later: Layout, in the menu.", "Le texte est remis en page pour cet écran, à la taille choisie, comme un EPUB. Les tableaux et les colonnes peuvent bouger. Pour changer plus tard : Mise en page, dans le menu."},
     {"Text", "Texte"},
     {"Lines", "Lignes"},
     {"Zoom", "Zoom"},

@@ -255,6 +255,8 @@ void ui_say(const char *text, int ms);
 
 // Une question avec deux réponses, au milieu de l'écran : 1 pour yes, 0 pour no (ou un toucher à côté).
 int ui_confirm(const char *question, const char *yes, const char *no);
+// Pareil, avec une explication (text, sur plusieurs lignes) sous la question.
+int ui_confirm_text(const char *question, const char *text, const char *yes, const char *no);
 
 // ---------------------------------------------------------------------------
 // Le doigt et les boutons : des gestes (ui_input.c)

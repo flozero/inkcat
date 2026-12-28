@@ -767,13 +767,32 @@ void ui_say(const char *text, int ms) {
 }
 
 int ui_confirm(const char *question, const char *yes, const char *no) {
+    return ui_confirm_text(question, NULL, yes, no);
+}
+
+// La hauteur de text sur la largeur width : écrit, mesuré, puis effacé (rien n'est montré).
+static int text_height(const char *text, int width) {
+    struct ui_rect r = {0, 0, width, screen.height};
+    uint32_t *under = ui_save(r);
+    int height = ui_text_wrap(r, text, UI_TEXT, 0, 0, BLACK);
+    ui_restore(r, under);
+    free(under);
+    return height;
+}
+
+int ui_confirm_text(const char *question, const char *text, const char *yes, const char *no) {
     // Une fenêtre (ui_modal) de toute la largeur, au milieu de l'écran : la question en titre, les deux boutons.
-    int pad = UI_PAD, height = pad + UI_TEXT_TITLE + UI_PAD + UI_BUTTON_HEIGHT + pad;
+    int pad = UI_PAD, explained = text ? text_height(text, UI_MODAL_WIDTH - 2 * pad) + UI_PAD : 0;
+    int height = pad + UI_TEXT_TITLE + UI_PAD + explained + UI_BUTTON_HEIGHT + pad;
     struct ui_rect box = {UI_MODAL_SIDE, (screen.height - height) / 2, UI_MODAL_WIDTH, height};
     struct ui_rect area = {box.x, box.y, box.w + UI_SHADOW, box.h + UI_SHADOW};
     uint32_t *under = ui_save(area);
     ui_modal(box);
     ui_modal_header(box, question, NULL, 0);
+    if (text) {
+        struct ui_rect r = {box.x + pad, box.y + pad + UI_TEXT_TITLE + UI_PAD, box.w - 2 * pad, explained};
+        ui_text_wrap(r, text, UI_TEXT, 0, 0, BLACK);
+    }
     int button_width = (box.w - 2 * pad - UI_GAP) / 2, top = box.y + box.h - pad - UI_BUTTON_HEIGHT;
     struct ui_rect no_button = {box.x + pad, top, button_width, UI_BUTTON_HEIGHT};
     struct ui_rect yes_button = {no_button.x + button_width + UI_GAP, top, button_width, UI_BUTTON_HEIGHT};

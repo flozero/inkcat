@@ -461,6 +461,7 @@ caractère le plus près, en hauteurs de ce caractère ; à une autre taille, ch
 nouvelle mise en page coupe sur deux lignes est coupé en morceaux). Les tailles de texte fixées par le livre (px, pt)
 suivent aussi la taille choisie (MuPDF, `html-layout.c` : comptées pour un texte de 12 pt ; un px fait 0,75 pt).
 
+À la première ouverture d'un PDF qui a du texte, une fenêtre propose Reflow et l'explique (`offer_reflow`).
 Un PDF : Layout dans le menu, Original (ses pages) ou Reflow (son texte remis en page comme un EPUB, à la taille du
 texte choisie, images gardées), gardé par livre. Reflow convertit le PDF une fois (« Loading… ») en un EPUB caché
 (`data/livres/reflow/<livre>.epub`, refait si le PDF change) : le texte structuré de MuPDF, page par page, par

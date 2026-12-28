@@ -869,11 +869,24 @@ static void listen_mode(void) {
 // La boucle
 // ---------------------------------------------------------------------------
 
+// Un PDF ouvert pour la première fois : proposer Reflow, s'il a du texte (pas des pages scannées).
+static void offer_reflow(void) {
+    int pages = doc_pages(0), letters = 0;
+    for (int p = 0; p < pages && p < 10 && letters < 200; p++) letters += doc_text(fz_make_location(0, p))->count;
+    if (letters < 200) return;
+    if (ui_confirm_text(tr("Reflow this PDF?"),
+                        tr("The text is laid out again for this screen, at the size you choose, like an EPUB. Tables and columns may move. To change later: Layout, in the menu."),
+                        tr("Reflow"), tr("Original"))) {
+        switch_layout(LAYOUT_REFLOW, now_ms());
+    }
+}
+
 void reader_run(struct book *b) {
     memset(&r, 0, sizeof r);
     r.said.seq = -1;
     r.book = b;
     r.total = -1;
+    int first = !b->last_read; // jamais ouvert
     r.view = b->view > 0 && b->view <= VIEWS ? b->view - 1 : VIEW_FIT_PAGE;
     for (int k = 0; k < SHOTS; k++) r.shots[k].loc = fz_make_location(-1, -1);
     if (b->reflow && (!reflow_possible(b) || reflow_open(b) < 0)) {
@@ -895,6 +908,7 @@ void reader_run(struct book *b) {
     save_progress(1);
     stats_start(STATS_BOOK);
     ui_double_tap(1);
+    if (first && !b->reflow && reflow_possible(b)) offer_reflow();
     ui_pen_hook(pen_hook);
 
     int menu = 0;
