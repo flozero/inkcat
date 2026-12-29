@@ -267,8 +267,12 @@ void display_set_colours(int coloured) {
 }
 
 #define BLACK_LEAN 20 // vers le noir depuis le blanc : une trame de plus par 20 de charge vers le blanc (deux au plus), ou de moins
-#define WHITE_LEAN 12 // vers le blanc : une trame de moins par 12 de charge vers le blanc, au-delà de WHITE_FROM (trois au plus)
-#define WHITE_FROM 16
+// Vers le blanc : une trame de moins par WHITE_LEAN de charge vers le blanc, au-delà de WHITE_FROM (trois au plus). Une trame de
+// moins laisse un blanc 0,4 niveau trop gris, deux 0,9 : à partir de 16 de charge, comme avant, l'ancienne image se voyait dans
+// les blancs après une centaine d'écrans. Avec WHITE_GAP et DUE, sur une vraie lecture rejouée (245 écrans en couleur) : 24 % des blancs trop
+// gris -> 3 % (calculé) ; les points tachés, filmés après 100 écrans, 3,5 % -> 0,9 %.
+#define WHITE_LEAN 8
+#define WHITE_FROM 40
 
 // La poussée d'un point vers un gris, en 1/16 de trame. Sa charge la penche : sans ça, elle monte d'une page à l'autre, et
 // ramène l'ancienne image dans les noirs.
@@ -361,6 +365,12 @@ static int moves(size_t at, const uint8_t *p) {
 
 // Le second passage (settle) : la même image, un instant après. Il ne touche que les points encore loin de leur teinte.
 #define SECOND_GAP 8 // à cet écart ou plus (1,2 niveau)
+#define WHITE_GAP 3  // un blanc trop gris : dès 0,45 niveau, ça se voit sur une grande surface
+// Un point qui vient d'arriver au noir rend là sa charge vers le blanc : deux trames noires de plus à partir de DUE, quatre à partir
+// du double. En couleur, la première poussée vers le noir est déjà au plus long (to_black) : sans ça, la charge ne redescendait pas
+// avant le chapitre d'après, et les blancs, freinés par elle (WHITE_LEAN), gardaient l'ancienne image. Pas un noir gardé : ça
+// redessinait les vieilles pages.
+#define DUE 12
 #define NEAR_PUSH 6  // trames vers son bord pour un noir ou un blanc gardé dont les 4 voisins sont partis à l'autre bord
 static int second;
 
@@ -397,8 +407,9 @@ static void want_pushes(struct half *z) {
                 colour = new > 0 && new < 15 && gap >= SECOND_GAP;
                 if (colour) push = push_to(at, new, c, rank[x & 7]);
                 else if (new == 0 || new == 15) push = second_push(z, at, x, y, p, new, c);
-                if (!push && new == 0 && gap >= SECOND_GAP && c >= -KEPT_BLACK) push = -16;
-                else if (!push && new == 15 && gap >= SECOND_GAP && c <= KEPT_BLACK) push = 32;
+                if (new == 0 && grey_now(before[at]) != 0 && c >= DUE) push = c >= 2 * DUE ? -4 * 16 : -2 * 16;
+                else if (!push && new == 0 && gap >= SECOND_GAP && c >= -KEPT_BLACK) push = -16;
+                else if (!push && new == 15 && track_tone[15] - track_now(at).tone >= WHITE_GAP && c <= KEPT_BLACK) push = 32;
             } else if (old != new || colour) push = push_to(at, new, c, rank[x & 7]);
             // Un noir gardé pâlit tout seul (un demi-niveau à un niveau en 4 s) : à côté des noirs frais, l'ancienne image se
             // voit. Une trame noire à chaque page le tient, tant que sa charge le permet.

@@ -263,8 +263,9 @@ mémoire du driver (`/dev/regal_waveform`), sans sa commande « reload », qui p
 
 Une page du lecteur a deux passages (`display_show_page`) : l'image tout de suite, puis, 200 ms après, un second qui ne touche que
 les points encore loin de leur teinte. Le premier prend la charge en compte : un point chargé vers le blanc est poussé plus fort
-vers le noir, moins fort vers le blanc. Le second en rend au milieu des blancs, où rien ne se voit (au milieu des noirs, ça
-redessinait les vieilles pages). Filmé à 60 images par seconde : aucun flash ; sur une page noire, la trace de la page d'avant
+vers le noir, moins fort vers le blanc (au-delà de 40 seulement : sinon l'ancienne image reste dans les blancs). Le second corrige un
+blanc dès 0,45 niveau, les autres dès 1,2 ; il rend la charge dans les points qui viennent d'arriver au noir et au milieu des blancs, où
+rien ne se voit (au milieu des noirs gardés, ça redessinait les vieilles pages). Filmé à 60 images par seconde : aucun flash ; sur une page noire, la trace de la page d'avant
 passe de 1,98 à 1,59. Après 115 pages à la suite, la charge moyenne s'arrête vers +34, et 0,5 % des points dépassent 65 ; le flash
 du chapitre d'après la rend. La base est la même en gris et en couleur ; seule la poussée vers le noir change
 (`display_set_colours`) : plus longue en couleur, trace dans les grands noirs 3,2 → 2,7. Essayés sans gain : pousser tous les
