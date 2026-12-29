@@ -31,6 +31,7 @@
 #define MODE_GCC16 10
 #define LIVE "/dev/regal_waveform" // la forme d'onde du driver, en mémoire
 #define MEASURED_DU 12.5 // les trames de DU quand les séquences ont été mesurées (29-30 °C)
+#define LEARNED_AT 29    // la température où le suivi des points a été appris (°C)
 #define THRESHOLDS 0x80  // les températures où commence chaque zone (°C, un octet chacune)
 
 // La charge en plus de chaque transition de notre GCK16 (waveform.h), par zone, [zone][avant][voulu] ; la course
@@ -373,6 +374,25 @@ const int8_t (*waveform_once_nets(int zone))[32] {
 
 double waveform_once_factor(int zone) {
     return courses[zone] ? once_factor(courses[zone]) : 1; // pas encore construite : comme mesurée
+}
+
+// Les trames de DU au milieu de chaque zone suivent la vitesse de l'encre : entre deux milieux, une ligne droite. Plus froid que
+// la première (ou inconnue : waveform_zone rend elle aussi la première), ou plus chaud que la dernière : les leurs.
+static double du_at(int celsius) {
+    double before = 0;
+    for (int zone = 0; zone < ZONES; zone++) {
+        double middle = ((zone ? thresholds[zone - 1] : 0) + thresholds[zone]) / 2.;
+        if (celsius <= middle) {
+            if (!zone) return courses[0];
+            return courses[zone - 1] + (courses[zone] - courses[zone - 1]) * (celsius - before) / (middle - before);
+        }
+        before = middle;
+    }
+    return courses[ZONES - 1];
+}
+
+double waveform_speed(int celsius) {
+    return courses[0] ? du_at(LEARNED_AT) / du_at(celsius) : 1; // pas encore construite
 }
 
 const int8_t *waveform_potential(int zone) {

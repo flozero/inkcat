@@ -68,6 +68,8 @@ const int8_t (*waveform_once_nets(int zone))[32];
 const int8_t *waveform_potential(int zone);
 // De combien ces séquences sont étirées dans cette zone : 1 là où elles ont été mesurées (27 à 33 °C).
 double waveform_once_factor(int zone);
+// La vitesse de l'encre à cette température : 1 là où le suivi des points a été appris (29 °C), environ 4 % de plus par degré.
+double waveform_speed(int celsius);
 
 // Met ce jeu dans le driver (rien à faire si c'est déjà lui). Aucune mise à jour de l'écran ne doit être
 // en cours. ~1,5 s, une fois par démarrage. 0 si c'est bon.

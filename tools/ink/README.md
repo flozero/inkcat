@@ -33,3 +33,6 @@ séquences (une par paire de gris) ; l'affichage n'utilise plus que `track.py` e
 
 **Mesurer aussi un écran usé.** `show.c` vide la charge en démarrant : ce qu'on mesure juste après est toujours un écran
 propre. Rejouer d'abord un chapitre entier, sombre de préférence (~100 écrans), sans flash, puis filmer.
+
+**Noter la température.** Un écart d'un niveau entre deux essais du même code venait d'elle (28 puis 32 °C) : la liseuse chauffe en
+charge. Alterner les versions dans la même séance, et rejouer une vraie lecture au vrai rythme (~1 s par page).

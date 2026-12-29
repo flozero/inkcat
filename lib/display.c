@@ -270,7 +270,7 @@ void display_set_colours(int coloured) {
 // Vers le blanc : une trame de moins par WHITE_LEAN de charge vers le blanc, au-delà de WHITE_FROM (trois au plus). Une trame de
 // moins laisse un blanc 0,4 niveau trop gris, deux 0,9 : à partir de 16 de charge, comme avant, l'ancienne image se voyait dans
 // les blancs après une centaine d'écrans. Avec WHITE_GAP et DUE, sur une vraie lecture rejouée (245 écrans en couleur) : 24 % des blancs trop
-// gris -> 3 % (calculé) ; les points tachés, filmés après 100 écrans, 3,5 % -> 0,9 %.
+// gris -> 3 % (calculé) ; les points tachés, filmés après 100 écrans, 3,5 % -> 0,9 % puis 2,5 % (la mesure bouge d'une séance à l'autre).
 #define WHITE_LEAN 8
 #define WHITE_FROM 40
 
@@ -299,27 +299,30 @@ static inline int pulled(const int16_t *mine, long left, long right, long up, lo
     return *mine + (gap * track_pull[gap > 0][grey] >> 8);
 }
 
-// La force vraie de chaque poussée, en 1/16 de trame mesurée : 16 fois la poussée entre 27 et 33 °C. Ailleurs les trames,
-// étirées, sont arrondies (à 25 °C, une poussée de 5 en vaut 5,4) : on choisit et on suit avec ce qui sera vraiment joué.
-static int forces[25], forces_exact = 1;
+// La force vraie de chaque poussée, en 1/16 de trame à 29 °C : ses trames, étirées selon la zone et arrondies (à 25 °C, 5 en font
+// 6), fois la vitesse de l'encre, au degré près. On choisit et on suit avec ce qui sera vraiment joué. Les mêmes poussées de 27 à
+// 33 °C laissaient le texte de la page d'avant dans les gris : un point parti du noir arrivait un niveau trop clair à chaud.
+// Vers le blanc aussi : y garder toutes ses trames à chaud fait monter la charge, et les blancs se tachent plus (filmé, 32 °C : 4,1 % contre 2,1).
+static int forces[25];
+static int charge_scale = 256; // la charge est comptée en trames jouées : au froid, il en faut plus pour le même effet (sur 256)
 
 static void forces_for(int zone) {
-    static int known = -1;
-    if (zone == known) return;
-    known = zone;
-    double factor = waveform_once_factor(zone);
-    forces_exact = factor == 1;
+    static int known = -1, known_celsius;
+    int celsius = screen_temperature();
+    if (zone == known && celsius == known_celsius) return;
+    known = zone, known_celsius = celsius;
+    double factor = waveform_once_factor(zone), speed = waveform_speed(celsius);
+    charge_scale = (int)(256 / factor + 0.5);
     for (int k = 0; k < 25; k++) {
         int frames = (int)(abs(k - 12) * factor + 0.5);
-        forces[k] = (k < 12 ? -1 : 1) * (int)(16 * frames / factor + 0.5);
+        forces[k] = (k < 12 ? -1 : 1) * (int)(16 * frames * speed + 0.5);
     }
 }
 
 // La poussée à envoyer pour cette force : une part des points (rank, de 0 à 15) prend celle au-dessus.
 static int push_for(int force, int rank) {
-    if (forces_exact) return ((force + 12 * 16 + rank) >> 4) - 12;
     int k = (force + 12 * 16) >> 4;
-    k = k > 23 ? 23 : k;
+    k = k > 23 ? 23 : k < 0 ? 0 : k;
     while (k > 0 && forces[k] > force) k--;
     while (k < 23 && forces[k + 1] <= force) k++;
     int gap = forces[k + 1] - forces[k];
@@ -400,7 +403,7 @@ static void want_pushes(struct half *z) {
         const uint8_t *rank = display_dither_row(y);
         size_t at = (size_t)y * screen.width + z->x0;
         for (int x = z->x0; x < z->x1; x++, at++, p += 4) {
-            int old = grey_now(states[at]), new = state_of(p[0]) / 2, c = charge[at], push = 0;
+            int old = grey_now(states[at]), new = state_of(p[0]) / 2, c = charge[at] * charge_scale / 256, push = 0;
             int colour = new > 0 && new < 15 && (old != new || abs(track_now(at).tone - track_tone[new]) >= KEPT_GAP);
             if (second) {
                 int gap = abs(track_now(at).tone - track_tone[new]);
@@ -474,7 +477,7 @@ static void follow_pushes(struct half *z) {
         long up = y > z->top ? -screen.width : 0, down = y < z->bottom - 1 ? screen.width : 0;
         for (int x = z->x0; x < z->x1; x++, at++, p += 4) {
             struct track t = track_now(at);
-            int push = pulled(&pushes[at], x > z->x0 ? -1 : 0, x < z->x1 - 1 ? 1 : 0, up, down, t.grey) + 12 * 16;
+            int push = clamp(pulled(&pushes[at], x > z->x0 ? -1 : 0, x < z->x1 - 1 ? 1 : 0, up, down, t.grey), 12 * 16) + 12 * 16;
             int k = push >> 4 > 23 ? 23 : push >> 4, part = push - 16 * k;
             const uint8_t(*next)[2] = &track_next[t.tone][t.memory][k];
             tracks[at] = (struct track){(next[0][0] * (16 - part) + next[1][0] * part + 8) >> 4,
@@ -779,7 +782,8 @@ void display_settle(int (*stop)(void)) {
     send_codes(0, 0, screen.width, screen.height, rails, waveform_zone(), &moved, &worst);
     screen.pixels = pixels, screen.pixels_per_line = per_line;
     charge_stats(&mean, &worst, &far, CHARGE_FAR);
-    printf("second passage : %ld points, charge %+.1f, au plus %d, %ld points au-delà de %d\n", moved, mean, worst, far, CHARGE_FAR);
+    printf("second passage : %ld points, charge %+.1f, au plus %d, %ld points au-delà de %d, %d °C\n", moved, mean, worst, far, CHARGE_FAR,
+           screen_temperature());
     fflush(stdout);
 }
 

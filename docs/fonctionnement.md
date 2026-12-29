@@ -256,9 +256,13 @@ d'écart (0,41 avec des poussées fixes par paire de gris, 0,31 en passant par l
 chaque page). Un noir gardé reçoit une trame noire par page (il pâlit tout seul), un blanc gardé à côté d'un point qui
 change, deux blanches. La charge est rendue au changement de chapitre (to_edge), et déjà sur l'écran de fin, pendant qu'on le lit
 (`display_repay` : les points déjà blancs ou noirs, invisible) : le chapitre suivant n'attend plus ; en lisant, jamais
-de refresh. Le modèle est appris à 29 °C ; hors de 27 à 33 °C, les
-séquences sont allongées ou raccourcies comme DU, en trames entières réparties également, et les poussées sont choisies
-avec la force qu'elles ont vraiment à cette température (calculé, pas filmé). La forme d'onde s'écrit droit dans la
+de refresh. Le modèle est appris à 29 °C. L'encre va environ
+4 % plus vite par degré : la force de chaque poussée est recalculée au degré près (`waveform_speed`, d'après les trames de DU de
+chaque zone), et la part des points qui prennent une trame de plus avec elle. Hors de 27 à 33 °C, les séquences sont en plus
+allongées ou raccourcies comme DU, en trames entières réparties également. Avec les mêmes poussées de 27 à 33 °C, un point parti du
+noir arrivait trop clair dans un gris à chaud, et le texte d'une bulle se lisait sur la page d'après : filmé dans l'app vers 30 °C,
+0,7 niveau d'écart, 0,2 à 0,3 ensuite. Les autres températures sont calculées, pas filmées. Ce qui reste dépend du temps passé sur
+la page d'avant (0,5 niveau entre 1 et 4 s, mesuré, pas corrigé). La forme d'onde s'écrit droit dans la
 mémoire du driver (`/dev/regal_waveform`), sans sa commande « reload », qui perdait de la mémoire.
 
 Une page du lecteur a deux passages (`display_show_page`) : l'image tout de suite, puis, 200 ms après, un second qui ne touche que
