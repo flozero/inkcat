@@ -215,16 +215,18 @@ struct track {
 static struct track *tracks;
 
 static int16_t *pushes, *wanted; // rangées comme l'écran, en 1/16 de trame
+static int8_t *leans;            // ce que le repos ajoute à la poussée (display_plan : on ne sait pas encore quand la page sera tournée)
 static uint8_t *greys;           // le gris d'avant d'un point qui va vers une couleur, FIXED sinon
 #define FIXED 255
 
 static void black_curves(void);
+static void rest_table(void);
 static void track_reset(void) {
     size_t n = (size_t)screen.width * screen.height;
     if (!tracks) {
-        pushes = malloc(n * sizeof *pushes), wanted = malloc(n * sizeof *wanted), greys = malloc(n);
-        if (pushes && wanted && greys) tracks = malloc(n * sizeof *tracks);
-        black_curves();
+        pushes = malloc(n * sizeof *pushes), wanted = malloc(n * sizeof *wanted), greys = malloc(n), leans = malloc(n);
+        if (pushes && wanted && greys && leans) tracks = malloc(n * sizeof *tracks);
+        black_curves(), rest_table();
     }
     for (size_t at = 0; tracks && at < n; at++) tracks[at].grey = 255;
 }
@@ -266,6 +268,56 @@ void display_set_colours(int coloured) {
     in_colours = coloured != 0;
 }
 
+// Une page restée affichée retient son encre : ce qui part du noir arrive trop foncé dans un gris, ce qui part du blanc trop
+// clair, et la bulle d'avant se lit dans la page. Mesuré à la caméra, en centièmes de niveau, sur sept pages, contre les mêmes
+// parties d'un écran tout blanc (un flash seul laisse lui aussi la page d'avant) : après 1,1 s, puis après 1,8 s et plus (6 s : pareil).
+// Des lettres noires tombées dans un gris moyen, page restée 3 s : un niveau d'écart avant, 0 à 0,2 ensuite. Corrigé deux fois avec ce qui
+// restait, sur ces pages et dans le lecteur : ce ne sont plus tout à fait les écarts mesurés.
+#define REST_FROM 1100
+#define REST_FULL 1800
+#define RESTED 256 // une page restée REST_FULL ou plus ; 0 : REST_FROM ou moins
+#define NO_REST -1 // le second passage : l'encre vient de bouger
+static const double rest_old[6] = {0, 1.7, 4.3, 7.6, 11.3, 15}, rest_new[5] = {1.7, 4, 6.5, 9.1, 12.2}; // les gris mesurés
+static const int8_t rest_miss[2][6][5] = {
+    {{-32, -60, -62, 0, -24}, {-2, -36, -42, -20, -20}, {55, -8, -12, -36, -6}, {36, 12, 10, -18, -8}, {34, -4, -4, 10, -22}, {5, 18, 5, 30, 20}},
+    {{-62, -92, -118, -40, -50}, {-36, -72, -88, -40, -24}, {42, -16, -52, -90, -12}, {40, 18, -18, -22, -4}, {40, 14, 4, 16, -16}, {20, 40, 35, 50, 40}},
+};
+static int16_t misses[2][16][16]; // [longtemps][gris d'avant][gris voulu], en 1/16 de l'unité de teinte (0,15 niveau)
+
+static int place(const double *known, int count, double v, double *part) {
+    int k = 0;
+    while (k < count - 2 && v > known[k + 1]) k++;
+    *part = (v - known[k]) / (known[k + 1] - known[k]);
+    *part = *part < 0 ? 0 : *part > 1 ? 1 : *part;
+    return k;
+}
+
+static void rest_table(void) {
+    for (int old = 0; old < 16; old++) {
+        for (int new = 1; new < 15; new++) {
+            double a, b;
+            int i = place(rest_old, 6, old, &a), j = place(rest_new, 5, new, &b);
+            for (int k = 0; k < 2 && old != new; k++) {
+                const int8_t(*m)[5] = &rest_miss[k][i];
+                double miss = (m[0][j] * (1 - b) + m[0][j + 1] * b) * (1 - a) + (m[1][j] * (1 - b) + m[1][j + 1] * b) * a;
+                misses[k][old][new] = lround(miss / 100 / 0.15 * 16);
+            }
+        }
+    }
+}
+
+static long shown_at; // l'heure du dernier affichage (pas du second passage)
+
+static int rest_now(void) {
+    long ms = now_ms() - shown_at;
+    return ms <= REST_FROM ? 0 : ms >= REST_FULL ? RESTED : (ms - REST_FROM) * RESTED / (REST_FULL - REST_FROM);
+}
+
+// De combien un point manque son gris après ce repos.
+static int miss_of(int old, int new, int rest) {
+    return rest < 0 ? 0 : (misses[0][old][new] * (RESTED - rest) + misses[1][old][new] * rest) / RESTED;
+}
+
 #define BLACK_LEAN 20 // vers le noir depuis le blanc : une trame de plus par 20 de charge vers le blanc (deux au plus), ou de moins
 // Vers le blanc : une trame de moins par WHITE_LEAN de charge vers le blanc, au-delà de WHITE_FROM (trois au plus). Une trame de
 // moins laisse un blanc 0,4 niveau trop gris, deux 0,9 : à partir de 16 de charge, comme avant, l'ancienne image se voyait dans
@@ -276,7 +328,7 @@ void display_set_colours(int coloured) {
 
 // La poussée d'un point vers un gris, en 1/16 de trame. Sa charge la penche : sans ça, elle monte d'une page à l'autre, et
 // ramène l'ancienne image dans les noirs.
-static int push_to(size_t at, int new, int c, int rank) {
+static int push_to(size_t at, int new, int c, int rank, int rest) {
     struct track t = track_now(at);
     const uint8_t *pick = track_pick[t.tone][t.memory][new];
     if (new == 0) {
@@ -287,7 +339,12 @@ static int push_to(size_t at, int new, int c, int rank) {
         int less = c > WHITE_FROM ? clamp((c - WHITE_FROM) * 16 / WHITE_LEAN, 3 * 16) : 0;
         return 16 * (pick[0] - 12 + (pick[1] - clamp(4 * c, 64) > rank ? 2 : 0)) - less;
     }
-    return 16 * (pick[0] - 12) + pick[1] / 4;
+    int push = 16 * (pick[0] - 12) + pick[1] / 4, miss = miss_of(grey_now(states[at]), new, rest);
+    if (!miss) return push;
+    // Viser plus loin d'autant : une part du chemin vers le gris d'à côté.
+    int side = (miss < 0 && new < 14) || new == 1 ? 1 : -1;
+    int next = 16 * (pick[2 * side] - 12) + pick[2 * side + 1] / 4;
+    return clamp(push - (next - push) * miss / (16 * (track_tone[new + side] - track_tone[new])), 12 * 16);
 }
 
 // Les voisins comptent : un point reçoit une part de la poussée de ses 4 voisins au lieu de la sienne (mesuré, sur 64, par
@@ -336,6 +393,8 @@ struct half {
     int (*stop)(void); // un geste l'arrête (demandé par une seule moitié : lire l'écran tactile n'est pas prévu pour deux)
     int stopped;
     void (*work)(struct half *);
+    int rest;       // le repos de la page affichée (rest_now)
+    uint8_t *brief; // les codes pour une page tournée vite, ou NULL (codes : pour une page restée affichée)
 };
 
 static void *run_half(void *half) {
@@ -405,15 +464,19 @@ static void want_pushes(struct half *z) {
         for (int x = z->x0; x < z->x1; x++, at++, p += 4) {
             int old = grey_now(states[at]), new = state_of(p[0]) / 2, c = charge[at] * charge_scale / 256, push = 0;
             int colour = new > 0 && new < 15 && (old != new || abs(track_now(at).tone - track_tone[new]) >= KEPT_GAP);
+            int lean = 0;
             if (second) {
                 int gap = abs(track_now(at).tone - track_tone[new]);
                 colour = new > 0 && new < 15 && gap >= SECOND_GAP;
-                if (colour) push = push_to(at, new, c, rank[x & 7]);
+                if (colour) push = push_to(at, new, c, rank[x & 7], NO_REST);
                 else if (new == 0 || new == 15) push = second_push(z, at, x, y, p, new, c);
                 if (new == 0 && grey_now(before[at]) != 0 && c >= DUE) push = c >= 2 * DUE ? -4 * 16 : -2 * 16;
                 else if (!push && new == 0 && gap >= SECOND_GAP && c >= -KEPT_BLACK) push = -16;
                 else if (!push && new == 15 && track_tone[15] - track_now(at).tone >= WHITE_GAP && c <= KEPT_BLACK) push = 32;
-            } else if (old != new || colour) push = push_to(at, new, c, rank[x & 7]);
+            } else if (old != new || colour) {
+                push = push_to(at, new, c, rank[x & 7], z->rest);
+                if (z->brief && colour) lean = clamp(push - push_to(at, new, c, rank[x & 7], 0), 127);
+            }
             // Un noir gardé pâlit tout seul (un demi-niveau à un niveau en 4 s) : à côté des noirs frais, l'ancienne image se
             // voit. Une trame noire à chaque page le tient, tant que sa charge le permet.
             else if (new == 0 && c >= -HELD_BLACK) push = -16;
@@ -421,6 +484,7 @@ static void want_pushes(struct half *z) {
             else if (new == 15 && (c <= -6 || (c <= 6 && ((x > z->x0 && moves(at - 1, p - 4)) || (x < z->x1 - 1 && moves(at + 1, p + 4)))))) push = 32;
             pushes[at] = wanted[at] = push;
             greys[at] = colour ? old : FIXED;
+            leans[at] = lean;
         }
     }
 }
@@ -447,13 +511,14 @@ static void code_pushes(struct half *z) {
         for (int x = z->x0; x < z->x1; x++, at++, p += 4) {
             int push = push_for(pushes[at], rank[x & 7] / 4); // la fraction : une part des points, tramée
             z->codes[at] = push_code(push, states[at], state_of(p[0]));
+            if (z->brief) z->brief[at] = leans[at] ? push_code(push_for(pushes[at] - leans[at], rank[x & 7] / 4), states[at], state_of(p[0])) : z->codes[at];
         }
     }
 }
 
-static int plan_pushes(int x0, int y0, int w, int h, uint8_t *out, int (*stop)(void)) {
+static int plan_pushes(int x0, int y0, int w, int h, uint8_t *out, int (*stop)(void), int rest, uint8_t *brief) {
     forces_for(waveform_zone());
-    struct half zone = {x0, x0 + w, y0, y0 + h, y0, y0 + h, out, stop, 0, NULL};
+    struct half zone = {x0, x0 + w, y0, y0 + h, y0, y0 + h, out, stop, 0, NULL, rest, brief};
     if (in_halves(zone, want_pushes) < 0) return -1;
     for (int pass = 0; pass < PULL_PASSES; pass++) {
         if (in_halves(zone, give_back) < 0) return -1;
@@ -480,14 +545,15 @@ static void follow_pushes(struct half *z) {
             int push = clamp(pulled(&pushes[at], x > z->x0 ? -1 : 0, x < z->x1 - 1 ? 1 : 0, up, down, t.grey), 12 * 16) + 12 * 16;
             int k = push >> 4 > 23 ? 23 : push >> 4, part = push - 16 * k;
             const uint8_t(*next)[2] = &track_next[t.tone][t.memory][k];
-            tracks[at] = (struct track){(next[0][0] * (16 - part) + next[1][0] * part + 8) >> 4,
-                                        (next[0][1] * (16 - part) + next[1][1] * part + 8) >> 4, state_of(p[0]) / 2};
+            int new = state_of(p[0]) / 2, tone = (next[0][0] * (16 - part) + next[1][0] * part + miss_of(grey_now(states[at]), new, z->rest) + 8) >> 4;
+            tracks[at] = (struct track){tone < 0 ? 0 : tone >= TRACK_TONES ? TRACK_TONES - 1 : tone,
+                                        (next[0][1] * (16 - part) + next[1][1] * part + 8) >> 4, new};
         }
     }
 }
 
-static void track_pushes(int x0, int y0, int w, int h, const uint8_t *codes) {
-    struct half zone = {x0, x0 + w, y0, y0 + h, y0, y0 + h, (uint8_t *)codes, NULL, 0, NULL};
+static void track_pushes(int x0, int y0, int w, int h, const uint8_t *codes, int rest) {
+    struct half zone = {x0, x0 + w, y0, y0 + h, y0, y0 + h, (uint8_t *)codes, NULL, 0, NULL, rest, NULL};
     in_halves(zone, read_pushes);
     in_halves(zone, follow_pushes);
 }
@@ -495,7 +561,7 @@ static void track_pushes(int x0, int y0, int w, int h, const uint8_t *codes) {
 // Un écran préparé d'avance : ses codes (plan_pushes), choisis depuis l'écran affiché. Il ne vaut que si rien n'a été
 // affiché depuis (ticket : states_ticket), avec la même zone de température et la même image (sum) ; sinon, il est refait.
 struct display_plan {
-    uint8_t *rails;
+    uint8_t *rails, *brief; // pour une page restée affichée, et pour une page tournée vite : on choisit à l'appui
     uint32_t sum, ticket;
     int zone;
 };
@@ -514,7 +580,7 @@ struct display_plan *display_plan_new(void) {
 }
 
 void display_plan_free(struct display_plan *plan) {
-    if (plan) free(plan->rails);
+    if (plan) free(plan->rails), free(plan->brief);
     free(plan);
 }
 
@@ -527,10 +593,11 @@ int display_plan(struct display_plan *plan, int (*stop)(void)) {
     plan->ticket = 0;
     if (!charge || !states_ticket || screen_last_ticket() != states_ticket) return -1;
     if (!plan->rails) plan->rails = malloc((size_t)screen.width * screen.height);
-    if (!plan->rails) return -1;
+    if (!plan->brief) plan->brief = malloc((size_t)screen.width * screen.height);
+    if (!plan->rails || !plan->brief) return -1;
     plan->zone = waveform_zone();
     if (!tracks) track_reset();
-    if (!tracks || plan_pushes(0, 0, screen.width, screen.height, plan->rails, stop) < 0) return -1;
+    if (!tracks || plan_pushes(0, 0, screen.width, screen.height, plan->rails, stop, RESTED, plan->brief) < 0) return -1;
     plan->sum = sum_of();
     plan->ticket = states_ticket;
     return 0;
@@ -543,13 +610,13 @@ static void flash(int x, int y, int w, int h) {
 
 // Envoie les codes d'une zone (plan_pushes) et compte leur charge ; rend dès que la demande est partie. moved : les points
 // qui bougent ; worst : la plus forte charge parmi eux. -1 : rien n'est affiché.
-static int send_codes(int x0, int y0, int w, int h, const uint8_t *codes, int zone, long *moved, int *worst) {
+static int send_codes(int x0, int y0, int w, int h, const uint8_t *codes, int zone, long *moved, int *worst, int rest) {
     if (screen_last_ticket()) screen_wait(screen_last_ticket()); // le driver ne touche plus à son tampon
     if (screen_write_states(x0, y0, w, h, codes) < 0) return -1;
     states_ticket = screen_refresh_with(x0, y0, w, h, WAVEFORM_GCC16, NO_FLASH, CFA_SKIP, 0);
     const int8_t(*net)[32] = waveform_once_nets(zone), *potential = waveform_potential(zone);
     forces_for(zone);
-    track_pushes(x0, y0, w, h, codes); // avant que states ne change
+    track_pushes(x0, y0, w, h, codes, rest); // avant que states ne change
     *moved = 0, *worst = 0;
     for (int y = y0; y < y0 + h; y++) {
         const uint8_t *p = (const uint8_t *)&screen.pixels[(size_t)y * screen.pixels_per_line + x0];
@@ -571,19 +638,20 @@ static int send_codes(int x0, int y0, int w, int h, const uint8_t *codes, int zo
 // Rend dès que la demande est partie. -1 : rien n'est affiché (pas nos séquences).
 static int show_once(int x0, int y0, int w, int h, const struct display_plan *plan) {
     long start = now_ms();
-    int zone = waveform_zone(), whole = w == screen.width && h == screen.height;
+    int zone = waveform_zone(), whole = w == screen.width && h == screen.height, rest = rest_now();
     if (!waveform_once()) return -1;
     if (!tracks) track_reset();
     if (!tracks) return -1;
     int planned = plan && whole && plan->ticket && plan->ticket == states_ticket && plan->zone == zone &&
                   plan->sum == sum_of();
-    const uint8_t *codes = planned ? plan->rails : rails;
-    if (!planned) plan_pushes(x0, y0, w, h, rails, NULL);
+    const uint8_t *codes = !planned ? rails : rest >= RESTED / 2 ? plan->rails : plan->brief;
+    if (!planned) plan_pushes(x0, y0, w, h, rails, NULL, rest, NULL);
     long chosen = now_ms();
     if (screen_last_ticket()) screen_wait(screen_last_ticket());
     long free_ms = now_ms(), moved;
     int worst;
-    if (send_codes(x0, y0, w, h, codes, zone, &moved, &worst) < 0) return -1;
+    if (send_codes(x0, y0, w, h, codes, zone, &moved, &worst, rest) < 0) return -1;
+    shown_at = start;
     long sent = now_ms();
     printf("page : choix %ld ms%s, attente %ld ms, envoi %ld ms ; %ld points, charge au plus %d\n",
            chosen - start, planned ? " (préparé d'avance)" : "", free_ms - chosen,
@@ -777,9 +845,9 @@ void display_settle(int (*stop)(void)) {
     double mean;
     screen.pixels = settle_pixels, screen.pixels_per_line = settle_per_line;
     second = 1;
-    plan_pushes(0, 0, screen.width, screen.height, rails, NULL);
+    plan_pushes(0, 0, screen.width, screen.height, rails, NULL, NO_REST, NULL);
     second = 0;
-    send_codes(0, 0, screen.width, screen.height, rails, waveform_zone(), &moved, &worst);
+    send_codes(0, 0, screen.width, screen.height, rails, waveform_zone(), &moved, &worst, NO_REST);
     screen.pixels = pixels, screen.pixels_per_line = per_line;
     charge_stats(&mean, &worst, &far, CHARGE_FAR);
     printf("second passage : %ld points, charge %+.1f, au plus %d, %ld points au-delà de %d, %d °C\n", moved, mean, worst, far, CHARGE_FAR,
@@ -987,14 +1055,14 @@ static int to_edge(int white, int zone, int rounds) {
     memset(plain, white ? 255 : 0, n * 4);
     int per_line = screen.pixels_per_line;
     screen.pixels = plain, screen.pixels_per_line = screen.width;
-    plan_pushes(0, 0, screen.width, screen.height, rails, NULL);
-    int sent = send_codes(0, 0, screen.width, screen.height, rails, zone, &moved, &worst);
+    plan_pushes(0, 0, screen.width, screen.height, rails, NULL, NO_REST, NULL);
+    int sent = send_codes(0, 0, screen.width, screen.height, rails, zone, &moved, &worst, NO_REST);
     for (int round = 0; round < rounds && sent == 0; round++) {
         for (size_t at = 0; at < n; at++) {
             int owed = white ? -charge[at] : charge[at];
             rails[at] = owed >= 9 ? REPAY_LONG : owed >= 4 ? REPAY_SHORT : KEEP_CODE;
         }
-        sent = send_codes(0, 0, screen.width, screen.height, rails, zone, &moved, &worst);
+        sent = send_codes(0, 0, screen.width, screen.height, rails, zone, &moved, &worst, NO_REST);
     }
     screen.pixels = pixels, screen.pixels_per_line = per_line;
     free(plain);
@@ -1039,7 +1107,7 @@ int display_repay(int (*stop)(void)) {
             owing += owed >= 9;
         }
         if (owing * DRAIN_SIDE < (long)n) break; // presque plus rien à rendre
-        if (send_codes(0, 0, screen.width, screen.height, rails, waveform_zone(), &moved, &worst) < 0) break;
+        if (send_codes(0, 0, screen.width, screen.height, rails, waveform_zone(), &moved, &worst, NO_REST) < 0) break;
     }
     charge_stats(&after, &worst, &far, 0);
     printf("charge rendue sur l'écran affiché : %+.1f -> %+.1f, %d passages, %ld ms%s\n", before, after, round, now_ms() - start,
