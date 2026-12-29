@@ -1,38 +1,45 @@
-# Le banc d'essai de l'encre
+# The ink test bench
 
-Une caméra au-dessus de la liseuse (`/dev/video0`), la liseuse en ssh (`kobo`) : on lui envoie des séquences de
-trames, on regarde où arrive chaque gris. Tout reste en mémoire ; `quit` (ou la fin) remet la liseuse comme avant,
-l'accueil revient. **L'écran clignote pendant les mesures** (la référence est GC16) : ne pas le fixer.
+A camera above the reader (`/dev/video0`), the reader over ssh (`kobo`): we send it sequences of
+frames and look at where each grey ends up. Everything stays in memory; `quit` (or the end) puts the reader back as it was,
+and home returns. **The screen flickers during the measurements** (the reference is GC16): do not stare at it.
 
-Python : `uv venv v && uv pip install -p v/bin/python numpy opencv-python-headless`.
+Python: `uv venv v && uv pip install -p v/bin/python numpy opencv-python-headless`.
 
 | | |
 |---|---|
-| `focus.py` | la mise au point la plus nette, gardée dans `/tmp/ink-focus` ; à refaire si la caméra bouge |
-| `push.py`, `tails.py` | la réserve : ce que laisse une poussée courte, où mène chaque fin de séquence (`/tmp/ink-*.pkl`) |
-| `learn.py lots table.pkl repos [trames]` | apprend une séquence par (gris d'avant, bord, gris voulu) ; `run-learn.sh` : plusieurs fois |
-| `moves.py` | le trajet mesuré, trame par trame, d'une poussée depuis chaque gris (`/tmp/ink-moves.npy`, pour `simulate.py`) |
-| `forget.py` | allège les mesures d'une table avant de la réapprendre dans d'autres conditions |
-| `drift.py sync.pkl [couleur]` | la charge de chaque point au fil d'un chapitre, simulée (sans la liseuse) |
-| `simulate.py table.pkl` | le flash simulé sur de vraies pages, sans la liseuse |
-| `flash.py modes couleur tours premier nom` | le flash d'un changement de page, au ralenti (films superposés, 180 à 300 images par seconde) |
-| `trace.py modes couleur tours premier nom` | **la mesure des traces** : la même page atteinte depuis deux autres, photo contre photo (insensible à la lumière) |
-| `tune.py sync.pkl known.pkl` | où arrive chaque séquence choisie, sur des carrés unis ; `sync.py` s'en sert (3 à 5 tours) |
-| `pick.py sortie.pkl nom=sync.pkl...` | après `trace.py` sur plusieurs versions : remplace, dans la première, les passages qui laissent une trace |
-| `sync.py table.pkl trames sync.pkl [known.pkl]` | place les trames vides pour que tous les points changent ensemble (pas de flash) |
-| `colour.py film nom premier`, puis `score nom` | **la couleur** : de vraies pages lues à la suite contre les mêmes en GC16 ; de combien chaque (gris d'avant, gris voulu) se trompe, et ce qui reste d'une bulle. |
-| `track.py best.pkl` | les tables du suivi de chaque point (`lib/waveform_track.c`), depuis le modèle appris (`track.npz`), et ses séquences pour `export.py` |
-| `export.py best.pkl` | écrit `lib/waveform_once.c`, depuis le fichier de `track.py` |
-| `reading.py modes couleur pages repos premier` | de vraies pages par le vrai `lib/display` (`show.c`), filmées : flash, temps, trace, charge (`make kobo` avant) |
-| `residue.py`, `curves.py` | après `reading.py` : l'écart par couple de gris, la luminosité image par image |
+| `focus.py` | the sharpest focus, kept in `/tmp/ink-focus`; redo it if the camera moves |
+| `push.py`, `tails.py` | the reserve: what a short push leaves, where each end of a sequence leads (`/tmp/ink-*.pkl`) |
+| `learn.py batches table.pkl rests [frames]` | learns one sequence per (previous grey, extreme, wanted grey); `run-learn.sh`: several times |
+| `moves.py` | the measured path, frame by frame, of a push from each grey (`/tmp/ink-moves.npy`, for `simulate.py`) |
+| `forget.py` | thins out a table's measurements before learning it again in other conditions |
+| `drift.py sync.pkl [colour]` | the charge of each dot over a chapter, simulated (without the reader) |
+| `simulate.py table.pkl` | the flash simulated on real pages, without the reader |
+| `flash.py modes colour rounds first name` | the flash of a page change, in slow motion (superimposed films, 180 to 300 frames per second) |
+| `trace.py modes colour rounds first name` | **the measurement of traces**: the same page reached from two others, photo against photo (not affected by the light) |
+| `tune.py sync.pkl known.pkl` | where each chosen sequence ends up, on plain squares; `sync.py` uses it (3 to 5 rounds) |
+| `pick.py output.pkl name=sync.pkl...` | after `trace.py` on several versions: replaces, in the first one, the transitions that leave a trace |
+| `sync.py table.pkl frames sync.pkl [known.pkl]` | places the empty frames so that all the dots change together (no flash) |
+| `colour.py film name first`, then `score name` | **colour**: real pages read in a row against the same ones in GC16; how far off each (previous grey, wanted grey) is, and what is left of a speech bubble. |
+| `track.py best.pkl` | the tables that track each dot (`lib/waveform_track.c`), from the learned model (`track.npz`), and its sequences for `export.py` |
+| `export.py best.pkl` | writes `lib/waveform_once.c`, from the file made by `track.py` |
+| `reading.py modes colour pages rests first` | real pages through the real `lib/display` (`show.c`), filmed: flash, time, trace, charge (`make kobo` first) |
+| `residue.py`, `curves.py` | after `reading.py`: the error per pair of greys, the brightness frame by frame |
 
-Les modes : 0 un seul passage, 1 deux (comme le lecteur). `learn.py`, `sync.py`, `tune.py`, `pick.py`, `moves.py`, `simulate.py` et `drift.py` ont servi aux anciennes
-séquences (une par paire de gris) ; l'affichage n'utilise plus que `track.py` et `export.py`.
+The modes: 0 a single pass, 1 two (like the reader). `learn.py`, `sync.py`, `tune.py`, `pick.py`, `moves.py`, `simulate.py` and `drift.py` were used for the old
+sequences (one per pair of greys); the display now only uses `track.py` and `export.py`.
 
-`ink.c` parle au driver : les trames dans `/dev/regal_waveform`, l'état d'avant de chaque point dans `/dev/regal_wb`.
+`ink.c` talks to the driver: the frames in `/dev/regal_waveform`, the previous state of each dot in `/dev/regal_wb`.
 
-**Mesurer aussi un écran usé.** `show.c` vide la charge en démarrant : ce qu'on mesure juste après est toujours un écran
-propre. Rejouer d'abord un chapitre entier, sombre de préférence (~100 écrans), sans flash, puis filmer.
+**Also measure a worn screen.** `show.c` drains the charge when it starts: what is measured right after is always a clean
+screen. First replay a whole chapter, preferably a dark one (~100 screens), without a flash, then film.
 
-**Noter la température.** Un écart d'un niveau entre deux essais du même code venait d'elle (28 puis 32 °C) : la liseuse chauffe en
-charge. Alterner les versions dans la même séance, et rejouer une vraie lecture au vrai rythme (~1 s par page).
+**Note the temperature.** A one-level difference between two runs of the same code came from it (28 then 32 °C): the reader warms up while
+charging. Alternate the versions in the same session, and replay a real read at the real pace (~1 s per page).
+
+**The reference starts from a white screen.** A flash (GC16) also leaves the previous page in the greys, up to one level: comparing
+a photo with the same page flashed over the previous one hides the very defect you are looking for. Everything to white, two flashes, then the page.
+
+**Note the time spent on the previous page.** The error of the greys doubles between 1.1 and 1.8 s, then stops moving (6 s: the same).
+`rest_miss` (lib/display.c) comes from seven pairs of pages, black letters on white falling into grey, corrected twice
+with what was left, on these pages and in the reader.

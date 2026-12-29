@@ -57,7 +57,8 @@ new manga chapters, books read aloud, and updates over Wi-Fi. Its address goes i
 
 ## How it works
 
-The details are in French: [docs/fonctionnement.md](docs/fonctionnement.md). So are the comments in the code.
+Start with [docs/architecture.md](docs/architecture.md): the map of the project, and the order to read the code in. The details are in
+[docs/fonctionnement.md](docs/fonctionnement.md). The comments in the code are in French.
 
 ## Licence
 

@@ -66,4 +66,4 @@ Open SSH as above, with a key, and start the agent in the `inkcat` folder. It ca
 | `server/` | The optional server |
 | `site/` | This site |
 
-Inkcat is written in C. The comments and the [detailed notes](https://github.com/flozero/inkcat/blob/main/docs/fonctionnement.md) are in French.
+Inkcat is written in C. How it works is in the [detailed notes](https://github.com/flozero/inkcat/blob/main/docs/fonctionnement.md). The comments in the code are in French.
