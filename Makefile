@@ -24,8 +24,10 @@ app_sources = $(patsubst %.zig,$(BUILD)/%.o,$(call app_files,$(1)))
 
 # Zig : un .o par fichier .zig, lié avec le reste comme un .o de C.
 ZIG_TARGET = # vide : ce PC
-ZIG_MODULES = --dep panic -Mroot=$< -Mpanic=zig/panic.zig
-ZIG_FLAGS = -D_FORTIFY_SOURCE=0 -O ReleaseSafe -fPIC -fno-stack-check -lc -I lib -I third_party/cjson -I third_party/miniz -I third_party
+ZIG_FLAGS = -O ReleaseSafe -fPIC -fno-stack-check -lc
+# Deux modules pour tous : panic, et c (zig/c.h traduit en Zig, dans build/c.zig).
+ZIG_MODULES = --dep panic --dep c -Mroot=$(1) -Mpanic=zig/panic.zig -Mc=$(BUILD)/c.zig
+ZIG_C_FLAGS = -D_FORTIFY_SOURCE=0 -lc -I lib -I third_party/cjson -I third_party/miniz -I third_party
 
 # libwebp : son décodeur seulement (src/dec, src/dsp, src/utils), pour les images WebP.
 WEBP = third_party/libwebp
@@ -69,8 +71,8 @@ ctl:
 	$(CC) $(CFLAGS) -o $(BUILD)/kobo-ctl tools/kobo-ctl.c $(STRIP)
 
 # Les tests d'un fichier Zig : make zig-test FILE=lib/clock.zig
-zig-test: $(LIBS)
-	zig test -fllvm -flld $(ZIG_FLAGS) -I $(dir $(FILE)) --dep panic -Mroot=$(FILE) -Mpanic=zig/panic.zig $(LIBS) -lm
+zig-test: $(LIBS) $(BUILD)/c.zig
+	zig test -fllvm -flld $(ZIG_FLAGS) $(call ZIG_MODULES,$(FILE)) $(LIBS) -lm
 
 # Un essai d'Internet (lib/net) : build/net-test URL...
 net-test: $(LIBS)
@@ -85,14 +87,18 @@ $(BUILD)/libkobo.a: $(LIB_OBJECTS)
 $(BUILD)/libmbedtls.a: $(MBEDTLS_OBJECTS)
 	$(AR) rcs $@ $^
 
-# Avant la règle des .c : si les deux existent, c'est le .zig qui est pris.
-$(BUILD)/lib/%.o: lib/%.zig zig/panic.zig $(wildcard lib/*.h)
+$(BUILD)/c.zig: zig/c.h $(wildcard lib/*.h apps/*/*.h)
 	@mkdir -p $(@D)
-	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(ZIG_MODULES)
+	zig translate-c $(ZIG_TARGET) $(ZIG_C_FLAGS) $< > $@ || { rm -f $@; exit 1; }
 
-$(BUILD)/apps/%.o: apps/%.zig zig/panic.zig $(wildcard lib/*.h apps/*/*.h)
+# Avant la règle des .c : si les deux existent, c'est le .zig qui est pris.
+$(BUILD)/lib/%.o: lib/%.zig zig/panic.zig $(BUILD)/c.zig
 	@mkdir -p $(@D)
-	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -I $(<D) -femit-bin=$@ $(ZIG_MODULES)
+	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(call ZIG_MODULES,$<)
+
+$(BUILD)/apps/%.o: apps/%.zig zig/panic.zig $(BUILD)/c.zig
+	@mkdir -p $(@D)
+	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(call ZIG_MODULES,$<)
 
 $(BUILD)/lib/%.o: lib/%.c $(wildcard lib/*.h)
 	@mkdir -p $(@D)

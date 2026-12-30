@@ -1,7 +1,4 @@
-const c = @cImport({
-    @cInclude("fcntl.h");
-    @cInclude("unistd.h");
-});
+const c = @import("c");
 const std = @import("std");
 
 pub const panic = @import("panic").panic;

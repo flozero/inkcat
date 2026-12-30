@@ -39,7 +39,7 @@ Plug in the reader and open the [installer](https://inkcat.app/install/) in Chro
 to download. There is [an app](https://inkcat.app/docs/install/#with-the-app) for the other browsers. It also changes the version, brings Kobo's interface
 back, or removes Inkcat.
 
-By hand, from the code ([guide](https://inkcat.app/docs/install/linux/#by-hand-without-the-installer)), you need Linux, [zig](https://ziglang.org) 0.16, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
+By hand, from the code ([guide](https://inkcat.app/docs/install/linux/#by-hand-without-the-installer)), you need Linux, [zig](https://ziglang.org) 0.17, and SSH access as root to the reader (a host named `kobo` in `~/.ssh/config`).
 
 ```sh
 tools/kobo install-boot     # build, copy, and start on Inkcat from now on

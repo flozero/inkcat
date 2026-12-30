@@ -1,0 +1,67 @@
+// Tout le C que les fichiers Zig peuvent appeler. Dans un .zig :
+//   const c = @import("c");
+// Un nouveau .h : l'ajouter ici. Celui d'une app : #include "../apps/timer/tabs.h"
+#include <fcntl.h>
+#include <math.h>
+#include <poll.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "cJSON.h"
+
+#include "alarm.h"
+#include "backup.h"
+#include "backup_files.h"
+#include "bluetooth.h"
+#include "buttons.h"
+#include "clock.h"
+#include "countdown.h"
+#include "cpu.h"
+#include "display.h"
+#include "display_prepare.h"
+#include "download_status.h"
+#include "draw.h"
+#include "events.h"
+#include "forecast.h"
+#include "french.h"
+#include "image.h"
+#include "input.h"
+#include "json_file.h"
+#include "lang.h"
+#include "media.h"
+#include "media_bar.h"
+#include "media_screen.h"
+#include "net.h"
+#include "panels.h"
+#include "paths.h"
+#include "pcm_out.h"
+#include "pen_ink.h"
+#include "place_icon.h"
+#include "power.h"
+#include "reader_menu.h"
+#include "recent.h"
+#include "screen.h"
+#include "server.h"
+#include "settings.h"
+#include "sleep.h"
+#include "sleep_image.h"
+#include "stats.h"
+#include "status.h"
+#include "status_bar.h"
+#include "stopwatch.h"
+#include "storage.h"
+#include "text.h"
+#include "timing.h"
+#include "touch.h"
+#include "ui.h"
+#include "ui_press.h"
+#include "update.h"
+#include "usb.h"
+#include "waveform.h"
+#include "weather.h"
+#include "weather_icons.h"
+#include "wifi.h"
+#include "words.h"

@@ -130,7 +130,7 @@ You can see it after you put Kobo's startup script back by hand. To leave it:
 
 ## By hand, without the installer
 
-Build it yourself and copy it over Wi-Fi. You need `git`, `make` and [zig](https://ziglang.org) 0.16. The reader must be on Kobo's interface and connected to your Wi-Fi.
+Build it yourself and copy it over Wi-Fi. You need `git`, `make` and [zig](https://ziglang.org) 0.17. The reader must be on Kobo's interface and connected to your Wi-Fi.
 
 First, open the SSH access that Kobo put in the reader:
 

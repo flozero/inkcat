@@ -1,6 +1,6 @@
-// Pour l'éditeur (ZLS lit ce fichier pour trouver les .h et le module panic) et pour voir les erreurs vite :
+// Pour l'éditeur (ZLS lit ce fichier pour trouver les modules c et panic) et pour voir les erreurs vite :
 //   zig build check
-// Les apps se compilent avec make : garder ici les mêmes dossiers et options que ZIG_FLAGS dans le Makefile.
+// Les apps se compilent avec make : garder ici les mêmes dossiers et options que dans le Makefile.
 const std = @import("std");
 
 pub fn build(b: *std.Build) !void {
@@ -10,26 +10,37 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const panic = b.createModule(.{ .root_source_file = b.path("zig/panic.zig") });
 
+    // Le module c : zig/c.h traduit en Zig.
+    const translate = b.addTranslateC(.{
+        .root_source_file = b.path("zig/c.h"),
+        .target = target,
+        .optimize = .safe,
+    });
+    translate.defineCMacro("_FORTIFY_SOURCE", "0");
+    for ([_][]const u8{ "lib", "third_party/cjson", "third_party/miniz", "third_party" }) |include| {
+        translate.addIncludePath(b.path(include));
+    }
+    const c = translate.createModule();
+
+    // Relire les dossiers à chaque fois : sinon Zig ne voit pas un fichier ajouté.
+    b.graph.poisonCache();
+    const io = b.graph.io;
     for ([_][]const u8{ "lib", "apps" }) |folder| {
-        const io = b.graph.io;
-        var dir = try b.build_root.handle.openDir(io, folder, .{ .iterate = true });
+        var dir = try b.root.root_dir.handle.openDir(io, folder, .{ .iterate = true });
         defer dir.close(io);
-        var files = try dir.walk(b.allocator);
+        var files = try dir.walk(b.graph.arena);
         while (try files.next(io)) |file| {
-            if (file.kind != .file or !std.mem.endsWith(u8, file.path, ".zig")) continue;
             const path = b.pathJoin(&.{ folder, file.path });
+            if (file.kind != .file or !std.mem.endsWith(u8, file.path, ".zig")) continue;
             const module = b.createModule(.{
                 .root_source_file = b.path(path),
                 .target = target,
-                .optimize = .ReleaseSafe,
+                .optimize = .safe,
                 .link_libc = true,
                 .stack_check = false,
             });
-            module.addCMacro("_FORTIFY_SOURCE", "0");
             module.addImport("panic", panic);
-            for ([_][]const u8{ "lib", "third_party/cjson", "third_party/miniz", "third_party", std.fs.path.dirname(path).? }) |include| {
-                module.addIncludePath(b.path(include));
-            }
+            module.addImport("c", c);
             const object = b.addObject(.{ .name = std.fs.path.stem(path), .root_module = module });
             check.dependOn(&object.step);
         }
