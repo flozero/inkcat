@@ -318,13 +318,13 @@ static int miss_of(int old, int new, int rest) {
     return rest < 0 ? 0 : (misses[0][old][new] * (RESTED - rest) + misses[1][old][new] * rest) / RESTED;
 }
 
-#define BLACK_LEAN 20 // vers le noir depuis le blanc : une trame de plus par 20 de charge vers le blanc (deux au plus), ou de moins
+#define BLACK_LEAN 20 // vers le noir depuis le blanc : une trame de plus par 20 de charge vers le blanc ; une de moins par 20 vers le noir, depuis tout gris
 // Vers le blanc : une trame de moins par WHITE_LEAN de charge vers le blanc, au-delà de WHITE_FROM (trois au plus). Une trame de
 // moins laisse un blanc 0,4 niveau trop gris, deux 0,9 : à partir de 16 de charge, comme avant, l'ancienne image se voyait dans
 // les blancs après une centaine d'écrans. Avec WHITE_GAP et DUE, sur une vraie lecture rejouée (245 écrans en couleur) : 24 % des blancs trop
 // gris -> 3 % (calculé) ; les points tachés, filmés après 100 écrans, 3,5 % -> 0,9 % puis 2,5 % (la mesure bouge d'une séance à l'autre).
 #define WHITE_LEAN 8
-#define WHITE_FROM 40
+#define WHITE_FROM 60
 
 // La poussée d'un point vers un gris, en 1/16 de trame. Sa charge la penche : sans ça, elle monte d'une page à l'autre, et
 // ramène l'ancienne image dans les noirs.
@@ -333,7 +333,7 @@ static int push_to(size_t at, int new, int c, int rank, int rest) {
     const uint8_t *pick = track_pick[t.tone][t.memory][new];
     if (new == 0) {
         int old = grey_now(states[at]);
-        return -clamp(to_black[in_colours][old] + clamp(c, 40) * 16 * old / (BLACK_LEAN * 15), 12 * 16);
+        return -clamp(to_black[in_colours][old] + clamp(c, 80) * 16 / (c < 0 ? BLACK_LEAN : BLACK_LEAN * 15 / old), 12 * 16);
     }
     if (new == 15) {
         int less = c > WHITE_FROM ? clamp((c - WHITE_FROM) * 16 / WHITE_LEAN, 3 * 16) : 0;
@@ -349,11 +349,12 @@ static int push_to(size_t at, int new, int c, int rank, int rest) {
 
 // Les voisins comptent : un point reçoit une part de la poussée de ses 4 voisins au lieu de la sienne (mesuré, sur 64, par
 // gris d'avant). Un blanc qu'on assombrit à côté de blancs immobiles est freiné de 60 % : sur une image en couleur, où trois
-// points voisins vont à trois gris, jusqu'à 1,4 niveau de trop. pulled : la poussée vraiment reçue, en 1/16 de trame.
+// points voisins vont à trois gris, jusqu'à 1,4 niveau de trop. La table vient de carrés unis : sur 12 écrans d'une vraie lecture
+// filmée, les voisins comptent deux fois moins (>> 9 : la moitié). pulled : la poussée vraiment reçue, en 1/16 de trame.
 
 static inline int pulled(const int16_t *mine, long left, long right, long up, long down, int grey) {
     int gap = mine[left] + mine[right] + mine[up] + mine[down] - 4 * *mine;
-    return *mine + (gap * track_pull[gap > 0][grey] >> 8);
+    return *mine + (gap * track_pull[gap > 0][grey] >> 9);
 }
 
 // La force vraie de chaque poussée, en 1/16 de trame à 29 °C : ses trames, étirées selon la zone et arrondies (à 25 °C, 5 en font
@@ -427,9 +428,11 @@ static int moves(size_t at, const uint8_t *p) {
 
 // Le second passage (settle) : la même image, un instant après. Il ne touche que les points encore loin de leur teinte.
 #define SECOND_GAP 8 // à cet écart ou plus (1,2 niveau)
-#define WHITE_GAP 3  // un blanc trop gris : dès 0,45 niveau, ça se voit sur une grande surface
-// Un point qui vient d'arriver au noir rend là sa charge vers le blanc : deux trames noires de plus à partir de DUE, quatre à partir
-// du double. En couleur, la première poussée vers le noir est déjà au plus long (to_black) : sans ça, la charge ne redescendait pas
+#define WHITE_GAP 2  // un blanc trop gris : dès 0,3 niveau, ça se voit sur une grande surface
+#define WHITE_FIX 2  // les trames blanches rendues par unité d'écart (12 au plus). Deux en tout, et rien sur les points chargés, laissaient
+#define WHITE_CAP 75 // les anciennes pages dans les blancs. Filmé après 200 écrans d'une vraie lecture : 2 à 3 % de points tachés -> 0,5 %
+// Un point qui vient d'arriver au noir rend là un tiers de sa charge vers le blanc, à partir de DUE (12 trames au plus).
+// En couleur, la première poussée vers le noir est déjà au plus long (to_black) : sans ça, la charge ne redescendait pas
 // avant le chapitre d'après, et les blancs, freinés par elle (WHITE_LEAN), gardaient l'ancienne image. Pas un noir gardé : ça
 // redessinait les vieilles pages.
 #define DUE 12
@@ -470,9 +473,9 @@ static void want_pushes(struct half *z) {
                 colour = new > 0 && new < 15 && gap >= SECOND_GAP;
                 if (colour) push = push_to(at, new, c, rank[x & 7], NO_REST);
                 else if (new == 0 || new == 15) push = second_push(z, at, x, y, p, new, c);
-                if (new == 0 && grey_now(before[at]) != 0 && c >= DUE) push = c >= 2 * DUE ? -4 * 16 : -2 * 16;
+                if (new == 0 && grey_now(before[at]) != 0 && c >= DUE) push = -16 * clamp(c / 3, 12);
                 else if (!push && new == 0 && gap >= SECOND_GAP && c >= -KEPT_BLACK) push = -16;
-                else if (!push && new == 15 && track_tone[15] - track_now(at).tone >= WHITE_GAP && c <= KEPT_BLACK) push = 32;
+                else if (!push && new == 15 && track_tone[15] - track_now(at).tone >= WHITE_GAP && c <= WHITE_CAP) push = 16 * clamp(WHITE_FIX * gap, 12);
             } else if (old != new || colour) {
                 push = push_to(at, new, c, rank[x & 7], z->rest);
                 if (z->brief && colour) lean = clamp(push - push_to(at, new, c, rank[x & 7], 0), 127);
@@ -545,9 +548,11 @@ static void follow_pushes(struct half *z) {
             int push = clamp(pulled(&pushes[at], x > z->x0 ? -1 : 0, x < z->x1 - 1 ? 1 : 0, up, down, t.grey), 12 * 16) + 12 * 16;
             int k = push >> 4 > 23 ? 23 : push >> 4, part = push - 16 * k;
             const uint8_t(*next)[2] = &track_next[t.tone][t.memory][k];
-            int new = state_of(p[0]) / 2, tone = (next[0][0] * (16 - part) + next[1][0] * part + miss_of(grey_now(states[at]), new, z->rest) + 8) >> 4;
+            // Au second passage, 200 ms après, l'encre n'a pas glissé : ce qu'un point sans poussée perd d'une page à l'autre est déjà compté.
+            int still = z->rest < 0 ? 16 * (track_next[t.tone][t.memory][12][0] - t.tone) : 0;
+            int new = state_of(p[0]) / 2, tone = (next[0][0] * (16 - part) + next[1][0] * part + miss_of(grey_now(states[at]), new, z->rest) - still + 8) >> 4;
             tracks[at] = (struct track){tone < 0 ? 0 : tone >= TRACK_TONES ? TRACK_TONES - 1 : tone,
-                                        (next[0][1] * (16 - part) + next[1][1] * part + 8) >> 4, new};
+                                        z->rest < 0 && push == 12 * 16 ? t.memory : (next[0][1] * (16 - part) + next[1][1] * part + 8) >> 4, new};
         }
     }
 }
