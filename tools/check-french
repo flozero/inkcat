@@ -19,7 +19,7 @@ def formats(text):
 
 table = re.findall(r"^    \{" + TEXT + r",\s*" + TEXT + r"\},", (ROOT / "lib/french.c").read_text(), flags=re.M)
 known = {english for english, _ in table}
-code = "\n".join(p.read_text() for folder in ("apps", "lib") for p in sorted((ROOT / folder).rglob("*.c")) if p.name != "french.c")
+code = "\n".join(p.read_text() for folder in ("apps", "lib") for p in sorted((ROOT / folder).rglob("*.*")) if p.suffix in (".c", ".zig") and p.name != "french.c")
 used = set(re.findall(TEXT, code))
 asked = set(re.findall(r"\b(?:tr|fail)\(" + TEXT, code))
 for one, many in re.findall(r"\btr_count\([^,]+,\s*" + TEXT + r",\s*" + TEXT, code):

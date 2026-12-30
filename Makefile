@@ -17,12 +17,20 @@ LDLIBS = -lm -lpthread $(STRIP)
 
 # Les apps : un fichier apps/<nom>.c, ou un dossier apps/<nom>/ (tous ses .c).
 APPS = $(sort $(basename $(notdir $(wildcard apps/*))))
-app_sources = $(wildcard apps/$(1).c apps/$(1)/*.c)
+# Un fichier .zig remplace le .c du même nom : il est compilé à sa place.
+pick = $(filter-out $(patsubst %.zig,%.c,$(filter %.zig,$(1))),$(1))
+app_files = $(call pick,$(wildcard apps/$(1).c apps/$(1).zig apps/$(1)/*.c apps/$(1)/*.zig))
+app_sources = $(patsubst %.zig,$(BUILD)/%.o,$(call app_files,$(1)))
+
+# Zig : un .o par fichier .zig, lié avec le reste comme un .o de C.
+ZIG_TARGET = # vide : ce PC
+ZIG_MODULES = --dep panic -Mroot=$< -Mpanic=zig/panic.zig
+ZIG_FLAGS = -D_FORTIFY_SOURCE=0 -O ReleaseSafe -fPIC -fno-stack-check -lc -I lib -I third_party/cjson -I third_party/miniz -I third_party
 
 # libwebp : son décodeur seulement (src/dec, src/dsp, src/utils), pour les images WebP.
 WEBP = third_party/libwebp
 WEBP_SOURCES = $(wildcard $(WEBP)/src/dec/*.c $(WEBP)/src/dsp/*.c $(WEBP)/src/utils/*.c)
-LIB_OBJECTS = $(patsubst %.c,$(BUILD)/%.o,$(wildcard lib/*.c) third_party/cjson/cJSON.c third_party/miniz/miniz.c third_party/qrcodegen/qrcodegen.c $(WEBP_SOURCES))
+LIB_OBJECTS = $(patsubst %,$(BUILD)/%.o,$(basename $(call pick,$(wildcard lib/*.c lib/*.zig)))) $(patsubst %.c,$(BUILD)/%.o,third_party/cjson/cJSON.c third_party/miniz/miniz.c third_party/qrcodegen/qrcodegen.c $(WEBP_SOURCES))
 MBEDTLS_OBJECTS = $(patsubst $(MBEDTLS)/library/%.c,$(BUILD)/mbedtls/%.o,$(wildcard $(MBEDTLS)/library/*.c))
 LIBS = $(BUILD)/libkobo.a $(BUILD)/libmbedtls.a
 
@@ -33,7 +41,7 @@ KOBO_CXX = zig c++ -target arm-linux-musleabihf -mcpu=cortex_a53
 
 # Sans APP : toutes les apps. Avec APP : celle-là seulement, dans build/app (comme avant).
 .DEFAULT_GOAL := $(if $(APP),app,all)
-.PHONY: all app ctl kobo links net-test
+.PHONY: all app ctl kobo links net-test zig-test
 
 all: $(APPS:%=$(BUILD)/bin/%) links
 
@@ -60,18 +68,31 @@ ctl:
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $(BUILD)/kobo-ctl tools/kobo-ctl.c $(STRIP)
 
+# Les tests d'un fichier Zig : make zig-test FILE=lib/clock.zig
+zig-test: $(LIBS)
+	zig test -fllvm -flld $(ZIG_FLAGS) -I $(dir $(FILE)) --dep panic -Mroot=$(FILE) -Mpanic=zig/panic.zig $(LIBS) -lm
+
 # Un essai d'Internet (lib/net) : build/net-test URL...
 net-test: $(LIBS)
 	$(CC) $(CFLAGS) -o $(BUILD)/net-test tools/net-test.c $(LIBS) $(LDLIBS)
 
 kobo:
-	$(MAKE) -s BUILD=build/kobo CC="$(KOBO_CC)" CXX="$(KOBO_CXX)" AR="zig ar" $(if $(APP),app,$(APPS:%=build/kobo/bin/%)) ctl net-test
+	$(MAKE) -s BUILD=build/kobo CC="$(KOBO_CC)" CXX="$(KOBO_CXX)" AR="zig ar" ZIG_TARGET="-target arm-linux-musleabihf -mcpu cortex_a53" $(if $(APP),app,$(APPS:%=build/kobo/bin/%)) ctl net-test
 
 $(BUILD)/libkobo.a: $(LIB_OBJECTS)
 	$(AR) rcs $@ $^
 
 $(BUILD)/libmbedtls.a: $(MBEDTLS_OBJECTS)
 	$(AR) rcs $@ $^
+
+# Avant la règle des .c : si les deux existent, c'est le .zig qui est pris.
+$(BUILD)/lib/%.o: lib/%.zig zig/panic.zig $(wildcard lib/*.h)
+	@mkdir -p $(@D)
+	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(ZIG_MODULES)
+
+$(BUILD)/apps/%.o: apps/%.zig zig/panic.zig $(wildcard lib/*.h apps/*/*.h)
+	@mkdir -p $(@D)
+	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -I $(<D) -femit-bin=$@ $(ZIG_MODULES)
 
 $(BUILD)/lib/%.o: lib/%.c $(wildcard lib/*.h)
 	@mkdir -p $(@D)
