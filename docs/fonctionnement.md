@@ -278,6 +278,10 @@ of the next chapter gives it back. The base is the same in grey and in colour; o
 (`display_set_colours`): longer in colour, trace in large blacks 3.2 → 2.7. Tried without gain: pushing all the
 blacks harder, cleaning one dot in eight on each page.
 
+The charge also shows in the colours: a dot pushed too much towards black lands too light, and pages shown long before can be read in the
+picture. Each push towards greys 3 to 11 aims off by what the charge adds (`charge_tint`). Filmed on 80 screens, the correction on or off at
+random: 1.0 levels for 100 frames of charge without it, 0.2 with it. Not in greys 1 and 2, where the charge then grew without end.
+
 A screen that replaces another (a quarter of the screen or more, few greys before and after) uses GLR16
 (REAGL, no flash): measured with a camera on six moves around the home screen, the trace of the previous screen goes from
 0.05–0.16 levels to 0.04–0.08 (noise 0.04). With many greys (a page, an image), GLR16 would take them

@@ -326,6 +326,17 @@ static int miss_of(int old, int new, int rest) {
 #define WHITE_LEAN 8
 #define WHITE_FROM 60
 
+// La charge se voit aussi dans les couleurs : un point trop poussé vers le noir y arrive trop clair, vers le blanc trop foncé, et on
+// relit des pages affichées bien avant. Mesuré à la caméra, la correction allumée ou non au hasard sur 80 écrans : pour 100 trames, 1,7
+// niveau dans les gris 3 à 5, 1,1 à 2,7 dans les 6 à 8, 0,5 dans les 9 à 11, presque rien au-dessus ; corrigé, 0 à 0,3 dans les 3 à 8.
+// Pas dans les gris 1 et 2 : chaque passage y ajoutait 6 à 9 trames vers le noir, et la charge montait sans fin.
+// Rend ce que la charge c ajoute à la teinte d'un point qui va vers le gris new, en 1/16 de l'unité de teinte.
+#define TINT_MOST 100
+static int charge_tint(int c, int new) {
+    int force = new < 3 || new > 11 ? 0 : new <= 8 ? 120 : 40;
+    return -clamp(c, TINT_MOST) * force / 64;
+}
+
 // La poussée d'un point vers un gris, en 1/16 de trame. Sa charge la penche : sans ça, elle monte d'une page à l'autre, et
 // ramène l'ancienne image dans les noirs.
 static int push_to(size_t at, int new, int c, int rank, int rest) {
@@ -339,7 +350,7 @@ static int push_to(size_t at, int new, int c, int rank, int rest) {
         int less = c > WHITE_FROM ? clamp((c - WHITE_FROM) * 16 / WHITE_LEAN, 3 * 16) : 0;
         return 16 * (pick[0] - 12 + (pick[1] - clamp(4 * c, 64) > rank ? 2 : 0)) - less;
     }
-    int push = 16 * (pick[0] - 12) + pick[1] / 4, miss = miss_of(grey_now(states[at]), new, rest);
+    int push = 16 * (pick[0] - 12) + pick[1] / 4, miss = miss_of(grey_now(states[at]), new, rest) + charge_tint(c, new);
     if (!miss) return push;
     // Viser plus loin d'autant : une part du chemin vers le gris d'à côté.
     int side = (miss < 0 && new < 14) || new == 1 ? 1 : -1;
@@ -466,10 +477,10 @@ static void want_pushes(struct half *z) {
         size_t at = (size_t)y * screen.width + z->x0;
         for (int x = z->x0; x < z->x1; x++, at++, p += 4) {
             int old = grey_now(states[at]), new = state_of(p[0]) / 2, c = charge[at] * charge_scale / 256, push = 0;
-            int colour = new > 0 && new < 15 && (old != new || abs(track_now(at).tone - track_tone[new]) >= KEPT_GAP);
+            int colour = new > 0 && new < 15 && (old != new || abs(track_now(at).tone + charge_tint(c, new) / 16 - track_tone[new]) >= KEPT_GAP);
             int lean = 0;
             if (second) {
-                int gap = abs(track_now(at).tone - track_tone[new]);
+                int gap = abs(track_now(at).tone + charge_tint(c, new) / 16 - track_tone[new]);
                 colour = new > 0 && new < 15 && gap >= SECOND_GAP;
                 if (colour) push = push_to(at, new, c, rank[x & 7], NO_REST);
                 else if (new == 0 || new == 15) push = second_push(z, at, x, y, p, new, c);
