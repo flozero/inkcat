@@ -270,7 +270,7 @@ driver's memory (`/dev/regal_waveform`), without its "reload" command, which lea
 
 A page in the reader has two passes (`display_show_page`): the image right away, then, 200 ms later, a second one that only touches
 the dots still far from their shade. The first takes the charge into account: a dot charged towards white is pushed harder
-towards black, less hard towards white (only beyond 40: otherwise the old image stays in the whites). The second corrects a
+towards black, less hard towards white (only beyond 60: otherwise the old image stays in the whites). The second corrects a
 white from 0.3 levels, the others from 1.2; it gives the charge back in the dots that have just reached black and in the middle of whites, where
 nothing shows (in the middle of blacks that stay, it redrew the old pages). Filmed at 60 frames per second: no flash; on a black page, the trace of the previous page
 goes from 1.98 to 1.59. After 115 pages in a row, the average charge settles around +34, and 0.5% of the dots go beyond 65; the flash
