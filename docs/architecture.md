@@ -112,7 +112,8 @@ and you can write an app without knowing it. `lib/waveform_track.c` is generated
 1. The button: `ui_wait` returns `UI_BUTTON` to `reader_run`.
 2. `move` picks the next screen, often already drawn by `prepare_ahead`.
 3. `display_show_page` works out the push for each dot and sends it to the driver.
-4. 200 ms later, `ui_wait` runs the second pass, which cleans up what is left of the previous page.
+4. 200 ms later, `ui_wait` runs the second pass, which cleans up what is left of the previous page. Nothing may hold it up: the images
+   of the next screens are decoded in their own thread (`apps/mangas/strip.c`).
 5. `idle` prepares what comes next, and stops as soon as a gesture arrives.
 
 ## Where to change what

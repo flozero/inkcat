@@ -1,14 +1,20 @@
 // La bande d'images du lecteur : liste, décodage, analyse des couleurs, préchargement, dessin.
 
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include "strip.h"
 
 #include "draw.h"
 #include "image.h"
 #include "screen.h"
+#include "timing.h"
 
 // Les images décodées gardées autour de l'écran : 96 Mo, ~15 écrans (6,4 Mo chacun),
 // une quinzaine de sauts d'avance.
@@ -73,7 +79,9 @@ static void place(void) {
     }
 }
 
+static void job_drop(void);
 void strip_close(void) {
+    job_drop();
     for (int i = 0; i < image_count; i++) {
         image_free(images[i].rgb);
         free(images[i].blank);
@@ -128,38 +136,36 @@ int strip_height(void) {
     return total_height;
 }
 
-// Pour chaque ligne de l'image : est-elle unie, et combien est-elle agitée.
-static void analyze(struct image *im) {
-    if (im->blank) return;
-    im->blank = malloc(im->height);
-    im->busy = malloc(im->height);
-    if (!im->blank || !im->busy) {
-        free(im->blank);
-        free(im->busy);
-        im->blank = im->busy = NULL;
+// Pour chaque ligne de l'image : est-elle unie, et combien est-elle agitée. NULL tous les deux si la mémoire manque.
+static void analyze(const uint8_t *rgb, int width, int height, uint8_t **blank, uint8_t **busy) {
+    *blank = malloc(height);
+    *busy = malloc(height);
+    if (!*blank || !*busy) {
+        free(*blank);
+        free(*busy);
+        *blank = *busy = NULL;
         return;
     }
-    for (int y = 0; y < im->height; y++) {
-        const uint8_t *p = &im->rgb[(long)y * im->width * 3];
+    for (int y = 0; y < height; y++) {
+        const uint8_t *row = &rgb[(long)y * width * 3], *p = row;
         int darkest = 255, lightest = 0;
-        for (int x = 0; x < im->width; x++, p += 3) {
+        for (int x = 0; x < width; x++, p += 3) {
             int high = p[0] > p[1] ? p[0] : p[1];
             if (p[2] > high) high = p[2];
             if (high < darkest) darkest = high;
             if (high > lightest) lightest = high;
         }
-        im->blank[y] = lightest - darkest < BLANK_RANGE;
+        (*blank)[y] = lightest - darkest < BLANK_RANGE;
 
-        const uint8_t *row = &im->rgb[(long)y * im->width * 3];
         int edges = 0;
-        for (int x = EDGE_STEP; x < im->width; x += EDGE_STEP) {
+        for (int x = EDGE_STEP; x < width; x += EDGE_STEP) {
             const uint8_t *a = &row[(x - EDGE_STEP) * 3], *b = &row[x * 3];
             int ga = (a[0] + 2 * a[1] + a[2]) / 4, gb = (b[0] + 2 * b[1] + b[2]) / 4;
             if (abs(ga - gb) > EDGE_MIN) edges++;
         }
         // 255 dès qu'un pixel sur 16 est un contour : une ligne de texte y arrive.
-        int score = edges * 255 * 16 * EDGE_STEP / im->width;
-        im->busy[y] = score > 255 ? 255 : score;
+        int score = edges * 255 * 16 * EDGE_STEP / width;
+        (*busy)[y] = score > 255 ? 255 : score;
     }
 }
 
@@ -167,13 +173,93 @@ static long bytes(const struct image *im) {
     return (long)im->width * im->height * 3;
 }
 
+// Le décodage d'avance, à part : une grosse image prend jusqu'à 3 secondes, et ni un appui ni le second passage de l'écran
+// (display_settle, qui efface la page d'avant) ne peuvent l'attendre. Une image à la fois.
+#define JOB_NICE 10 // l'affichage d'abord
+#define JOB_POLL_MS 4
+enum { JOB_RUNS, JOB_DONE, JOB_DROPPED };
+struct job {
+    char path[512];
+    int image, analyzed, width, height;
+    uint8_t *rgb, *blank, *busy;
+    atomic_int state; // le dernier des deux à y passer (le fil ou job_drop) libère tout
+};
+static struct job *job; // NULL : aucun
+
+static void job_free(struct job *j) {
+    image_free(j->rgb);
+    free(j->blank);
+    free(j->busy);
+    free(j);
+}
+
+static void *job_run(void *arg) {
+    struct job *j = arg;
+    setpriority(PRIO_PROCESS, syscall(SYS_gettid), JOB_NICE);
+    j->rgb = image_load(j->path, &j->width, &j->height);
+    if (j->rgb && !j->analyzed) analyze(j->rgb, j->width, j->height, &j->blank, &j->busy);
+    if (atomic_exchange(&j->state, JOB_DONE) == JOB_DROPPED) job_free(j);
+    return NULL;
+}
+
+// Décode l'image i à part. 0 si c'est parti.
+static int job_start(int i) {
+    struct job *j = calloc(1, sizeof *j);
+    if (!j) return -1;
+    memcpy(j->path, images[i].path, sizeof j->path);
+    j->image = i, j->analyzed = images[i].blank != NULL;
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, job_run, j) != 0) {
+        free(j);
+        return -1;
+    }
+    pthread_detach(thread);
+    job = j;
+    return 0;
+}
+
+// Range l'image décodée à part, si elle est finie.
+static void job_collect(void) {
+    if (!job || atomic_load(&job->state) != JOB_DONE) return;
+    struct image *im = &images[job->image];
+    if (!im->rgb) {
+        im->broken = job->rgb == NULL;
+        if (job->rgb) {
+            im->rgb = job->rgb, im->width = job->width, im->height = job->height;
+            memory_used += bytes(im);
+            job->rgb = NULL;
+        }
+    }
+    if (!im->blank) {
+        im->blank = job->blank, im->busy = job->busy;
+        job->blank = job->busy = NULL;
+    }
+    job_free(job);
+    job = NULL;
+}
+
+// Attend l'image i si elle se décode à part : on en a besoin maintenant.
+static void job_wait(int i) {
+    while (job && job->image == i) {
+        job_collect();
+        if (job) sleep_ms(JOB_POLL_MS);
+    }
+}
+
+// La bande se ferme : le décodage en cours ne sert plus.
+static void job_drop(void) {
+    if (job && atomic_exchange(&job->state, JOB_DROPPED) == JOB_DONE) job_free(job);
+    job = NULL;
+}
+
 static int decode(struct image *im) {
+    job_wait(im - images);
     if (!im->rgb && im->known && !im->broken) {
         im->rgb = image_load(im->path, &im->width, &im->height);
         im->broken = im->rgb == NULL;
         if (im->rgb) {
             memory_used += bytes(im);
-            analyze(im);
+            if (!im->blank) analyze(im->rgb, im->width, im->height, &im->blank, &im->busy);
         }
     }
     return im->rgb != NULL;
@@ -187,6 +273,7 @@ static void forget(struct image *im) {
 }
 
 int strip_decoded(int from, int to) {
+    job_collect();
     for (int i = strip_image_at(from > 0 ? from : 0); i < image_count && images[i].top < to; i++) {
         if (!images[i].known || (!images[i].rgb && !images[i].broken)) return 0;
     }
@@ -291,14 +378,19 @@ static int make_room(int k, int offset) {
 }
 
 // Précharge le plus possible de l'épisode autour de l'écran, la plus proche image d'abord,
-// une à la fois, et seulement tant que le doigt et les boutons ne bougent pas : eux passent d'abord.
+// une à la fois et à part (job), et seulement tant que le doigt et les boutons ne bougent pas : eux passent d'abord.
 // Chaque image est analysée au passage (voir analyze).
 void strip_prefetch(int offset, int (*interrupted)(void)) {
     static int last_count = -1;
     while (!interrupted()) {
+        job_collect();
+        if (job) {
+            sleep_ms(JOB_POLL_MS);
+            continue;
+        }
         int k = nearest_missing(offset);
         if (k < 0 || !make_room(k, offset)) break; // tout est chargé, ou la mémoire est pleine
-        decode(&images[k]);
+        if (job_start(k) < 0) decode(&images[k]);
     }
 
     int count = 0;
@@ -342,6 +434,8 @@ static int calmest(int low, int high, int target) {
 
 int strip_block(int offset, int direction, int size) {
     int h = screen.height;
+    // La coupe se cherche dans ces lignes : une image qui s'y décode est attendue, sinon on couperait n'importe où.
+    if (job && images[job->image].top < offset + 2 * h && images[job->image].top + images[job->image].shown > offset - h) job_wait(job->image);
     // On avance de 35 à 85 % de l'écran (cible 60 %) pour un saut moyen,
     // de 60 à 100 % (cible 100 %) pour un grand : rien de ce qu'on n'a pas vu n'est sauté.
     int low = h * (size == BLOCK_BIG ? 60 : 35) / 100;
