@@ -1,8 +1,6 @@
 const c = @import("c");
 const std = @import("std");
 
-pub const panic = @import("panic").panic;
-
 // if you want the proc to be max for actions 1 to max 0 to normal works on interactive governor
 const boost = "/sys/devices/system/cpu/cpu0/cpufreq/interactive/boost";
 

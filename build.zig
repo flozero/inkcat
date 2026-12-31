@@ -1,16 +1,13 @@
-// Pour l'éditeur (ZLS lit ce fichier pour trouver les modules c et panic) et pour voir les erreurs vite :
-//   zig build check
-// Les apps se compilent avec make : garder ici les mêmes dossiers et options que dans le Makefile.
+// for now we use this to only check and for zls auto complete we don't compile yet
 const std = @import("std");
 
 pub fn build(b: *std.Build) !void {
-    const check = b.step("check", "Vérifie tous les fichiers Zig, sans rien compiler");
+    const check = b.step("check", "Verify zig files without compiling for now");
     b.default_step = check;
 
     const target = b.standardTargetOptions(.{});
-    const panic = b.createModule(.{ .root_source_file = b.path("zig/panic.zig") });
 
-    // Le module c : zig/c.h traduit en Zig.
+    //  c module: zig/c.h translate to Zig.
     const translate = b.addTranslateC(.{
         .root_source_file = b.path("zig/c.h"),
         .target = target,
@@ -39,7 +36,6 @@ pub fn build(b: *std.Build) !void {
                 .link_libc = true,
                 .stack_check = false,
             });
-            module.addImport("panic", panic);
             module.addImport("c", c);
             const object = b.addObject(.{ .name = std.fs.path.stem(path), .root_module = module });
             check.dependOn(&object.step);

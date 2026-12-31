@@ -25,8 +25,9 @@ app_sources = $(patsubst %.zig,$(BUILD)/%.o,$(call app_files,$(1)))
 # Zig : un .o par fichier .zig, lié avec le reste comme un .o de C.
 ZIG_TARGET = # vide : ce PC
 ZIG_FLAGS = -O ReleaseSafe -fPIC -fno-stack-check -lc
-# Deux modules pour tous : panic, et c (zig/c.h traduit en Zig, dans build/c.zig).
-ZIG_MODULES = --dep panic --dep c -Mroot=$(1) -Mpanic=zig/panic.zig -Mc=$(BUILD)/c.zig
+# Zig commence par zig/root.zig (il règle panic), qui charge le fichier. c : zig/c.h traduit en Zig.
+ZIG_C_MODULE = -Mc=$(BUILD)/c.zig
+ZIG_MODULES = --dep file -Mroot=zig/root.zig $(ZIG_FLAGS) --dep c -Mfile=$(1) $(ZIG_C_MODULE)
 ZIG_C_FLAGS = -D_FORTIFY_SOURCE=0 -lc -I lib -I third_party/cjson -I third_party/miniz -I third_party
 
 # libwebp : son décodeur seulement (src/dec, src/dsp, src/utils), pour les images WebP.
@@ -72,7 +73,7 @@ ctl:
 
 # Les tests d'un fichier Zig : make zig-test FILE=lib/clock.zig
 zig-test: $(LIBS) $(BUILD)/c.zig
-	zig test -fllvm -flld $(ZIG_FLAGS) $(call ZIG_MODULES,$(FILE)) $(LIBS) -lm
+	zig test -fllvm -flld $(ZIG_FLAGS) --dep c -Mroot=$(FILE) $(ZIG_C_MODULE) $(LIBS) -lm
 
 # Un essai d'Internet (lib/net) : build/net-test URL...
 net-test: $(LIBS)
@@ -92,11 +93,11 @@ $(BUILD)/c.zig: zig/c.h $(wildcard lib/*.h apps/*/*.h)
 	zig translate-c $(ZIG_TARGET) $(ZIG_C_FLAGS) $< > $@ || { rm -f $@; exit 1; }
 
 # Avant la règle des .c : si les deux existent, c'est le .zig qui est pris.
-$(BUILD)/lib/%.o: lib/%.zig zig/panic.zig $(BUILD)/c.zig
+$(BUILD)/lib/%.o: lib/%.zig zig/root.zig zig/panic.zig $(BUILD)/c.zig
 	@mkdir -p $(@D)
 	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(call ZIG_MODULES,$<)
 
-$(BUILD)/apps/%.o: apps/%.zig zig/panic.zig $(BUILD)/c.zig
+$(BUILD)/apps/%.o: apps/%.zig zig/root.zig zig/panic.zig $(BUILD)/c.zig
 	@mkdir -p $(@D)
 	zig build-obj $(ZIG_TARGET) $(ZIG_FLAGS) -femit-bin=$@ $(call ZIG_MODULES,$<)
 

@@ -1,6 +1,5 @@
 // Quand Zig trouve une erreur (dépassement, index hors du tableau…) : un message sur stderr, puis arrêt.
-// À mettre dans chaque fichier Zig (sans ça, il emporte des centaines de Ko de std) :
-//   pub const panic = @import("panic").panic;
+// Branché une fois pour tous dans zig/root.zig (sans ça, chaque fichier emporte des Mo de std).
 const std = @import("std");
 
 extern fn write(fd: c_int, data: [*]const u8, size: usize) isize;
