@@ -72,8 +72,8 @@ way handles the status bar, sleep, alarms and the second pass of a page. The app
 For each module, read the `.h` first: it is often enough.
 
 **Step 1: see a pixel move**
-1. `apps/snake.c`: the smallest app, without `lib/ui`
-2. `lib/screen.h`, then `lib/screen.c`
+1. `lib/screen.h`
+2. `lib/screen.c`
 
 **Step 2: understand one app**
 

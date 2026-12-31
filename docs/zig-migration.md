@@ -117,8 +117,7 @@ From the simplest to the riskiest. Tick as you go.
 | | File | Lines | What you learn | Where to test |
 |---|---|---|---|---|
 | ☑ | `lib/cpu.c` | 13 | the example above | `apps/mangas` |
-| ☑ | `lib/timing.c` | 20 | `export fn`, C structs, `c_long` | `apps/snake.c` |
-| ☐ | `apps/snake.c` | 118 | a whole app: `main`, arrays, loops | `apps/snake.c` |
+| ☑ | `lib/timing.c` | 20 | `export fn`, C structs, `c_long` | `apps/timer` |
 | ☐ | `lib/input.c` | 15 | an array of structs, `poll` | `apps/timer` |
 
 ### Step 2: files and JSON

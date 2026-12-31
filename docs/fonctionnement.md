@@ -9,7 +9,6 @@ A home screen (`apps/home`) starts the other apps; an app returns to it when it 
 ```sh
 ./run.sh apps/home        # the home screen in the emulator (the kobo-emulator repo, cloned in ../kobo-emulator)
 ./run.sh apps/mangas      # a single app
-./run.sh apps/snake.c     # a snake that moves on its own
 tools/kobo run            # on the reader: builds everything, copies it, restarts home (stops Nickel if it is running)
 tools/kobo run apps/mangas           # a single app on the reader
 tools/kobo stop           # stops the app started by run: home comes back
@@ -107,7 +106,7 @@ weather, the ssh key.
 ```sh
 make                      # all the apps: build/bin/<name>
 make kobo                 # for the reader: build/kobo/bin/<name>
-make APP=apps/snake.c     # just one: build/app
+make APP=apps/words.c     # just one: build/app
 ```
 
 An app = one file `apps/<name>.c` or one folder `apps/<name>/`. mbedTLS is built once (`build/libmbedtls.a`).

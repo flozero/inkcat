@@ -1,7 +1,7 @@
 # Compile les apps avec la bibliothèque commune (lib/) :
-#   make                     →  toutes les apps : build/bin/<nom> (apps/snake.c → snake, apps/home/ → home)
+#   make                     →  toutes les apps : build/bin/<nom> (apps/words.c → words, apps/home/ → home)
 #   make kobo                →  pareil pour la liseuse : build/kobo/bin/<nom>, et build/kobo/kobo-ctl
-#   make APP=apps/snake.c    →  une seule app : build/app (un fichier, ou un dossier : tous ses .c)
+#   make APP=apps/words.c    →  une seule app : build/app (un fichier, ou un dossier : tous ses .c)
 #   make kobo APP=...        →  build/kobo/app, pour la liseuse
 # Les fichiers de lib/ et mbedTLS ne sont recompilés que s'ils ont changé (mbedTLS : une seule fois).
 BUILD ?= build
